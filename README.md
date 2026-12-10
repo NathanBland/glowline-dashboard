@@ -155,7 +155,7 @@ type: custom:glowline-game-card
 entity: sensor.peaks
 colors: "#1d428a, #fdb927"   # default: the team's colors from TeamTracker
 last3: true
-last3_entity: input_text.peaks_last_3       # optional, see below
+last3_entity: input_text.peaks_last_3       # optional; this name is the default
 jellyfin_entity: sensor.jellyfin_next_channel_peaks   # optional, see below
 ```
 
@@ -201,13 +201,11 @@ sensors.
 
 ## Last 3 results (optional)
 
-By default the game card fetches the team's schedule from ESPN in the browser
-and caches it, so the last 3 results need no setup. It refreshes when the
-team's next game is set (the sensor goes to `PRE`) and otherwise every 12
-hours.
-
-If you'd rather have Home Assistant fetch the results, so every screen shows
-the same thing, use the blueprint:
+The game card can show the team's last three results. Home Assistant fetches
+them, not the browser: a `rest_command` reads the team's ESPN schedule, and
+the Glowline blueprint writes the last three games to a text helper that the
+card reads. The card never contacts ESPN itself; without the helper, the strip
+stays hidden.
 
 1. Add this to `configuration.yaml`, then **fully restart** Home Assistant (a
    YAML reload isn't enough the first time a `rest_command` is added):
@@ -229,7 +227,9 @@ the same thing, use the blueprint:
 4. **Settings → Automations → Blueprints → Glowline — last 3 results →
    Create automation.** Pick the team sensor and its helper. Run it once to
    fill the helper.
-5. Set `last3_entity: input_text.peaks_last_3` on the game card.
+5. The card finds a helper named `input_text.<team sensor name>_last_3` by
+   itself (`input_text.peaks_last_3` for `sensor.peaks`). For any other name,
+   set `last3_entity` on the card.
 
 The helper holds the results oldest first, as
 `W,4,1,vs,ABC,1/7|L,2,3,@,XYZ,1/9|...`: result, our score, their score, `vs`

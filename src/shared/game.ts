@@ -1,4 +1,4 @@
-// Game card data logic: kickoff labels, the "last 3" results and the ESPN schedule.
+// Game card data logic: kickoff labels and the "last 3" results.
 
 export interface PastGame {
   win: boolean;
@@ -7,7 +7,6 @@ export interface PastGame {
   atHome: boolean;
   opp: string;
   date: string;
-  logo?: string;
 }
 
 const dayStart = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -29,15 +28,11 @@ export function startsSoon(state: string, date: Date | undefined, now: Date): bo
   return hours < 3 && hours > -1;
 }
 
-/** ESPN logo for a team abbreviation. */
-export const espnLogo = (league: string, abbr: string): string =>
-  `https://a.espncdn.com/i/teamlogos/${league.toLowerCase()}/500/${abbr.toLowerCase()}.png`;
-
 /**
  * Parse the helper text "W,us,them,@|vs,ABBR,M/D|..." (oldest to newest).
  * The fourth field is "@" for an away game or "vs" for a home game.
  */
-export function parseLast3(text: string | undefined, league?: string): PastGame[] {
+export function parseLast3(text: string | undefined): PastGame[] {
   if (!text || ["unknown", "unavailable"].includes(text)) return [];
   return text
     .split("|")
@@ -50,72 +45,8 @@ export function parseLast3(text: string | undefined, league?: string): PastGame[
       atHome: x[3] === "vs",
       opp: x[4],
       date: x[5] ?? "",
-      logo: league ? espnLogo(league, x[4]) : undefined,
     }))
     .slice(-3);
-}
-
-/** TeamTracker's sport and league attributes to an ESPN API path, e.g. "basketball/nba". */
-export function espnPath(sport: string | undefined, league: string | undefined): string | undefined {
-  if (!sport || !league) return undefined;
-  const map: Record<string, string> = {
-    NCAAF: "college-football",
-    NCAAM: "mens-college-basketball",
-    NCAAW: "womens-college-basketball",
-    NCAAVB: "college-volleyball",
-    WNBA: "wnba",
-  };
-  const lg = map[league.toUpperCase()] ?? league.toLowerCase();
-  return `${sport.toLowerCase()}/${lg}`;
-}
-
-/** Read the last three completed games from an ESPN team schedule response. */
-export function parseEspnSchedule(json: any, teamAbbr: string): PastGame[] {
-  const events: any[] = json?.events ?? [];
-  const abbr = teamAbbr.toUpperCase();
-  const done = events
-    .map((ev) => ({ ev, c: ev?.competitions?.[0] }))
-    .filter(({ c }) => c?.status?.type?.completed)
-    .sort((a, b) => Date.parse(a.c.date ?? a.ev.date) - Date.parse(b.c.date ?? b.ev.date));
-  const games: PastGame[] = [];
-  for (const { ev, c } of done) {
-    const comps: any[] = c.competitors ?? [];
-    const us = comps.find((x) => x?.team?.abbreviation?.toUpperCase() === abbr);
-    const them = comps.find((x) => x !== us);
-    if (!us || !them) continue;
-    const score = (x: any) => String(x?.score?.displayValue ?? x?.score?.value ?? x?.score ?? "");
-    const d = new Date(c.date ?? ev.date);
-    games.push({
-      win: us.winner === true || (us.winner === undefined && Number(score(us)) > Number(score(them))),
-      ours: score(us),
-      theirs: score(them),
-      atHome: us.homeAway === "home",
-      opp: them.team?.abbreviation ?? "?",
-      date: `${d.getMonth() + 1}/${d.getDate()}`,
-      logo: them.team?.logos?.[0]?.href ?? them.team?.logo,
-    });
-  }
-  return games.slice(-3);
-}
-
-export interface Last3Cache {
-  stamp: string;
-  at: number;
-  games: PastGame[];
-}
-
-const TWELVE_HOURS = 12 * 3600e3;
-
-/**
- * Decide whether to fetch the schedule again. Fetch when there is no cache,
- * when the sensor has moved to a new PRE game, or every 12 hours. Never fetch
- * during IN or POST, so a game that just ended doesn't show twice.
- */
-export function needsRefresh(cache: Last3Cache | undefined, state: string, stamp: string, now: number): boolean {
-  if (!cache) return true;
-  if (state === "IN" || state === "POST") return false;
-  if (state === "PRE" && cache.stamp !== stamp) return true;
-  return now - cache.at > TWELVE_HOURS;
 }
 
 export function hexToRgb(hex: string | undefined, fallback = "136,136,136"): string {

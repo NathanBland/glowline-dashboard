@@ -1,40 +1,27 @@
 import { html, css, nothing } from "lit";
 import { tokens } from "../shared/styles";
-import { state } from "lit/decorators.js";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { formatTime, moreInfo, objectId, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import {
-  espnPath,
-  hexToRgb,
-  kickoffLabel,
-  needsRefresh,
-  parseEspnSchedule,
-  parseLast3,
-  startsSoon,
-  type Last3Cache,
-  type PastGame,
-} from "../shared/game";
+import { hexToRgb, kickoffLabel, parseLast3, startsSoon, type PastGame } from "../shared/game";
 
 export interface GameConfig extends LovelaceCardConfig {
   entity: string;
   name?: string;
   /** Two hex colors for the background, e.g. "#1d428a, #c8102e". Default: team_colors. */
   colors?: string | string[];
-  /** Show the last three results (default true). */
+  /** Show the last three results when a helper exists (default true). */
   last3?: boolean;
-  /** input_text with "W,us,them,@|vs,ABBR,M/D|...". Default: fetch from ESPN. */
+  /**
+   * input_text that the last-3 blueprint fills with "W,us,them,vs|@,ABBR,M/D|...".
+   * Default: input_text.<team sensor name>_last_3. The card never fetches results itself.
+   */
   last3_entity?: string;
   /** Jellyfin next-channel sensor. Default: sensor.jellyfin_next_channel_<team sensor name>. */
   jellyfin_entity?: string;
 }
 
-const CACHE_PREFIX = "glowline-last3:";
-
 export class GlowlineGameCard extends GlowlineCard<GameConfig> {
-  @state() private _fetched: PastGame[] = [];
-  private _loading = false;
-
   static getConfigElement() {
     return formEditor([
       {
@@ -48,7 +35,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       { name: "last3", label: "Show the last 3 results", selector: { boolean: {} } },
       {
         name: "last3_entity",
-        label: "Last 3 helper (optional; default: fetched from ESPN)",
+        label: "Last 3 helper, filled by the blueprint (default: input_text.<sensor>_last_3)",
         selector: { entity: { domain: "input_text" } },
       },
       {
@@ -78,57 +65,20 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
     return { columns: 6, min_columns: 6, rows: 4 };
   }
 
-  protected updated(): void {
-    this._maybeFetch();
-  }
-
   private _colors(a: Record<string, any>): [string, string] {
     const raw = this._config.colors;
     const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : (a.team_colors ?? []);
     return [hexToRgb(list[0], "51,51,68"), hexToRgb(list[1], "153,153,170")];
   }
 
-  private async _maybeFetch(): Promise<void> {
-    const c = this._config;
-    if (!this.hass || c.last3 === false || c.last3_entity || this._loading) return;
-    const s = this.hass.states[c.entity];
-    const a = s?.attributes ?? {};
-    const path = espnPath(a.sport, a.league);
-    if (!s || !path || !a.team_abbr) return;
-    const key = CACHE_PREFIX + c.entity;
-    const stamp = `${s.state}|${a.date ?? ""}`;
-    let cache: Last3Cache | undefined;
-    try {
-      cache = JSON.parse(localStorage.getItem(key) ?? "null") ?? undefined;
-    } catch {
-      cache = undefined;
-    }
-    if (cache && this._fetched !== cache.games && JSON.stringify(this._fetched) !== JSON.stringify(cache.games)) {
-      this._fetched = cache.games;
-    }
-    if (!needsRefresh(cache, s.state, stamp, Date.now())) return;
-    this._loading = true;
-    try {
-      const url = `https://site.api.espn.com/apis/site/v2/sports/${path}/teams/${encodeURIComponent(a.team_abbr.toLowerCase())}/schedule`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(String(res.status));
-      const games = parseEspnSchedule(await res.json(), a.team_abbr);
-      const next: Last3Cache = { stamp, at: Date.now(), games };
-      localStorage.setItem(key, JSON.stringify(next));
-      this._fetched = games;
-    } catch {
-      // Keep what we have; try again on the next state change or after 12 h.
-      if (cache) localStorage.setItem(key, JSON.stringify({ ...cache, at: Date.now() }));
-    } finally {
-      this._loading = false;
-    }
+  /** The helper the last-3 blueprint fills: last3_entity, or input_text.<sensor>_last_3. */
+  private _last3Entity(): string {
+    return this._config.last3_entity ?? `input_text.${objectId(this._config.entity)}_last_3`;
   }
 
-  private _last3(a: Record<string, any>): PastGame[] {
-    const c = this._config;
-    if (c.last3 === false) return [];
-    if (c.last3_entity) return parseLast3(this.hass!.states[c.last3_entity]?.state, a.league);
-    return this._fetched;
+  private _last3(): PastGame[] {
+    if (this._config.last3 === false) return [];
+    return parseLast3(this.hass!.states[this._last3Entity()]?.state);
   }
 
   protected render() {
@@ -200,7 +150,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         ? html`<div class="tv"><ha-icon icon="mdi:television-classic"></ha-icon><span>${net}</span></div>`
         : nothing;
 
-    const games = this._last3(a);
+    const games = this._last3();
     return html`<ha-card class="clickable" @click=${() => moreInfo(this, this._config.entity)}>
       <div class="g ${st.toLowerCase()}" style="--c1:${c1};--c2:${c2}">
         <div class="bg"></div>
@@ -229,9 +179,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
                       ${games.map(
                         (g) => html`<div class="fg ${g.win ? "w" : "l"}" title=${g.date}>
                           <div class="fo">
-                            <i>${g.atHome ? "vs" : "@"}</i>${g.logo
-                              ? html`<img src=${g.logo} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />`
-                              : nothing}<span>${g.opp}</span>
+                            <i>${g.atHome ? "vs" : "@"}</i><span>${g.opp}</span>
                           </div>
                           <div class="fs"><b>${g.win ? "W" : "L"}</b>${g.ours}–${g.theirs}</div>
                         </div>`,
@@ -546,11 +494,6 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         font-weight: 400;
         color: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
         font-size: 10px;
-      }
-      .fo img {
-        width: 16px;
-        height: 16px;
-        object-fit: contain;
       }
       .fs {
         margin-top: 3px;

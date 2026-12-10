@@ -136,10 +136,3 @@ export const demoConfig = {
   favorites: ["scene.living_movie", "scene.office_focus", "light.office_lamp", "light.living_floor_lamp"],
   latency_entities: ["sensor.internet_ping"],
 };
-
-/** Point each game card at its made-up last-3 helper, so the demo never calls ESPN. */
-export function withLast3(card: any): any {
-  if (card?.type === "custom:glowline-game-card") return { ...card, last3_entity: `input_text.${card.entity.split(".")[1]}_last_3` };
-  if (card?.cards) return { ...card, cards: card.cards.map(withLast3) };
-  return card;
-}

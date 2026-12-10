@@ -45,8 +45,10 @@ browser (≥ 1280px wide) and on a phone (Companion app or Safari/Chrome,
 - [ ] **Game card:** PRE shows the kickoff label and "STARTS SOON" in the last
       3 hours; IN shows the live score, the leader in bold and win probability;
       POST shows WIN/LOSS; no game shows "No game scheduled".
-- [ ] **Last 3:** fills from ESPN with no setup, and from `last3_entity` when
-      set; the game that just ended doesn't show twice during POST.
+- [ ] **Last 3:** hidden with no helper; fills from
+      `input_text.<sensor>_last_3`, or from `last3_entity` when set, after the
+      blueprint runs; the browser makes no requests to ESPN (check the network
+      tab).
 - [ ] **Jellyfin pill:** appears instead of the network pill when the sensor
       exists; long names end in an ellipsis.
 - [ ] **Printer:** the ring follows progress; stage and time left show while

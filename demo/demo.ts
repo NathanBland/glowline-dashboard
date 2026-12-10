@@ -5,7 +5,7 @@ import * as mdi from "@mdi/js";
 import { LitElement, css, html } from "lit";
 import "../src/glowline";
 import { buildDashboard } from "../src/strategy/build";
-import { demoConfig, demoHass, withLast3 } from "./home";
+import { demoConfig, demoHass } from "./home";
 
 // ── stand-ins for HA elements ───────────────────────────────────────────────
 const iconPath = (name = ""): string => {
@@ -115,7 +115,7 @@ function render(): void {
     sec.style.gridColumn = `span ${span}`;
     sec.style.gridTemplateColumns = `repeat(${12 * span}, 1fr)`;
     for (const c of section.cards) {
-      const conf = withLast3(c);
+      const conf = c;
       const el = createCard(conf);
       el.style.gridColumn = `span ${columnsOf(conf, el, span)}`;
       sec.append(el);
