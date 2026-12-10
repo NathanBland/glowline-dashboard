@@ -4,6 +4,7 @@ import "./cards/light";
 import "./cards/scene";
 import "./cards/game";
 import "./cards/printer";
+import "./cards/graph";
 import "./cards/chips";
 import "./cards/grid";
 import "./strategy/strategy";

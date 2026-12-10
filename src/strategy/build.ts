@@ -20,6 +20,7 @@ export interface GlowlineStrategyConfig {
 }
 
 type Card = LovelaceCardConfig;
+type Series = Record<string, unknown> & { entity: string };
 interface Section {
   type: "grid";
   column_span?: number;
@@ -42,6 +43,21 @@ export interface View {
 const FULL = { grid_options: { columns: "full" } };
 
 const heading = (heading: string, icon?: string): Card => ({ type: "heading", heading, icon, heading_style: "title" });
+
+const graphCard = (name: string, entities: (string | Series)[], hours = 24): Card => ({
+  type: "custom:glowline-graph-card",
+  name,
+  hours_to_show: hours,
+  entities,
+  ...FULL,
+});
+
+// A sensor's area name ("Kitchen"), or its own name when it has no area.
+function areaName(hass: HomeAssistant, entity: string): string | undefined {
+  const entry = hass.entities?.[entity];
+  const area = entry?.area_id ?? (entry?.device_id ? hass.devices?.[entry.device_id]?.area_id : undefined);
+  return area ? hass.areas?.[area]?.name : undefined;
+}
 
 const HVAC_ORDER = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off"];
 
@@ -125,15 +141,14 @@ function favoriteCards(hass: HomeAssistant, ids: string[]): Card[] {
   return cards;
 }
 
-function climateCards(hass: HomeAssistant, ids: string[], title: string, hoursSensors: string[]): Card[] {
+function climateCards(hass: HomeAssistant, ids: string[], graph?: Card): Card[] {
   const climates = ids.filter((id) => domain(id) === "climate");
   const fans = ids.filter((id) => domain(id) === "fan" || (domain(id) === "switch" && /heater|fan/i.test(id)));
   const cards: Card[] = [];
   // The first thermostat gets the full dial; others (space heaters) are tiles.
   climates.forEach((entity, i) => cards.push(i === 0 ? thermostat(hass, entity) : tile(hass, entity)));
   for (const entity of fans) cards.push(tile(hass, entity));
-  if (hoursSensors.length)
-    cards.push({ type: "history-graph", title, hours_to_show: 24, entities: hoursSensors.slice(0, 6), ...FULL });
+  if (graph) cards.push(graph);
   return cards;
 }
 
@@ -189,7 +204,12 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
 
   // 4. Climate. One column; dense placement fills it in beside Rooms on wide
   // screens, while phones show it after Game day.
-  const climate = climateCards(hass, all, "Temperatures · 24 h", sensorsOf(hass, all, "temperature"));
+  const temps: Series[] = sensorsOf(hass, all, "temperature")
+    .slice(0, 5)
+    .map((entity) => ({ entity, name: areaName(hass, entity) }));
+  if (temps.length && config.weather_entity && hass.states[config.weather_entity])
+    temps.push({ entity: config.weather_entity, attribute: "temperature", name: "Outside" });
+  const climate = climateCards(hass, all, temps.length ? graphCard("Temperatures · 24 h", temps) : undefined);
   if (climate.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
 
   // 5. Security.
@@ -217,7 +237,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const around: Card[] = [
     ...vacuums.map((entity) => tile(hass, entity)),
     ...printers.map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...FULL })),
-    ...(config.latency_entities ?? []).map((entity) => tile(hass, entity)),
+    ...(config.latency_entities?.length ? [graphCard("Network · 6 h", config.latency_entities.slice(0, 4), 6)] : []),
   ];
   if (around.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
 
@@ -271,8 +291,13 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
       ],
     });
 
-  const graph = [...sensorsOf(hass, ids, "temperature"), ...sensorsOf(hass, ids, "humidity")];
-  const climate = climateCards(hass, ids, "Climate · 24 h", graph);
+  const t = sensorsOf(hass, ids, "temperature")[0];
+  const h = sensorsOf(hass, ids, "humidity")[0];
+  const series: Series[] = [
+    ...(t ? [{ entity: t, name: "Temperature" }] : []),
+    ...(h ? [{ entity: h, name: "Humidity", ...(t ? { y_axis: "secondary" } : {}) }] : []),
+  ];
+  const climate = climateCards(hass, ids, series.length ? graphCard("Climate · 24 h", series) : undefined);
   if (climate.length) sections.push({ type: "grid", column_span: 1, cards: climate });
 
   const media = of("media_player").map((entity) => ({ type: "media-control", entity, ...FULL }));

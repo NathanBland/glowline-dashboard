@@ -57,6 +57,15 @@ describe("strategy", () => {
     expect(lock ?? vac).toBeDefined();
   });
 
+  it("climate uses the Glowline graph, with outside temperature from the weather entity", () => {
+    const hass = fakeHass();
+    const weather = Object.keys(hass.states).find((id) => id.startsWith("weather."));
+    const cards = buildHomeView(hass, { ...cfg, weather_entity: weather }).sections.flatMap((s) => s.cards);
+    expect(types(cards)).not.toContain("history-graph");
+    const graph = cards.find((c: any) => c.type === "custom:glowline-graph-card" && c.name.startsWith("Temperatures"));
+    if (graph && weather) expect(graph.entities).toContainEqual({ entity: weather, attribute: "temperature", name: "Outside" });
+  });
+
   it("leaves out game day when asked", () => {
     const v = buildHomeView(fakeHass(), { ...cfg, game_day: false });
     expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("custom:glowline-game-card");

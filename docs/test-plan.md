@@ -53,6 +53,10 @@ browser (≥ 1280px wide) and on a phone (Companion app or Safari/Chrome,
       exists; long names end in an ellipsis.
 - [ ] **Printer:** the ring follows progress; stage and time left show while
       printing; idle shows the last file.
+- [ ] **Graph:** lines fill from the recorder within a few seconds and match
+      the native history for the same hours; the humidity line on a room
+      view uses its own scale; the weather's Outside line appears when
+      `weather_entity` is set; it refreshes every five minutes.
 - [ ] **Chips:** alerts (unlocked, garage open) pulse red; the row scrolls
       sideways on a phone without a scrollbar.
 

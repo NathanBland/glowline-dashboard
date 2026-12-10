@@ -129,6 +129,23 @@ export function demoHass(): HomeAssistant {
     language: "en",
     config: { unit_system: { temperature: "°F" }, time_zone: "America/Denver" },
     callService: async (...args: unknown[]) => console.log("callService", ...args),
+    // Made-up history: a gentle wave per entity around its current value.
+    callWS: async (msg: any) => {
+      const out: Record<string, any[]> = {};
+      const start = Date.parse(msg.start_time);
+      for (const [n, id] of (msg.entity_ids as string[]).entries()) {
+        const s = states[id];
+        const base = parseFloat(msg.minimal_response ? s?.state : s?.attributes.temperature);
+        if (!Number.isFinite(base)) continue;
+        const amp = Math.max(1.5, Math.abs(base) * 0.06);
+        out[id] = Array.from({ length: 49 }, (_x, i) => {
+          const t = start + i * 30 * 60_000;
+          const v = Math.round((base + amp * Math.sin(i / 7 + n * 1.3) + (amp / 3) * Math.sin(i / 2.3 + n)) * 10) / 10;
+          return msg.minimal_response ? { s: String(v), lu: t / 1000 } : { s: s.state, a: { temperature: v }, lu: t / 1000 };
+        });
+      }
+      return out as any;
+    },
   };
 }
 
@@ -136,4 +153,5 @@ export const demoConfig = {
   type: "custom:glowline",
   favorites: ["scene.living_movie", "scene.office_focus", "light.office_lamp", "light.living_floor_lamp"],
   latency_entities: ["sensor.internet_ping"],
+  weather_entity: "weather.forecast_sample",
 };

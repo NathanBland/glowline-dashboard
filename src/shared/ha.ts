@@ -44,6 +44,7 @@ export interface HomeAssistant {
   config: { unit_system: { temperature: string }; time_zone: string };
   themes?: { darkMode?: boolean };
   callService(domain: string, service: string, data?: Record<string, any>, target?: Record<string, any>): Promise<unknown>;
+  callWS?<T = unknown>(msg: Record<string, any>): Promise<T>;
 }
 
 export interface LovelaceCardConfig {

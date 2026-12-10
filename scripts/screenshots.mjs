@@ -19,7 +19,7 @@ const shots = [
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? macChrome });
 for (const [name, query, width, scale] of shots) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: scale, isMobile: width < 600, hasTouch: width < 600 });
+  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: scale, reducedMotion: "reduce", isMobile: width < 600, hasTouch: width < 600 });
   await page.goto(`${base}?${query}`);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `docs/screenshots/${name}.png`, fullPage: true });

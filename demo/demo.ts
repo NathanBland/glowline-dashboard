@@ -74,14 +74,6 @@ function nativeCard(c: any): HTMLElement {
       el.innerHTML = `<div class="card media"><div class="art">${icon("mdi:music")}</div><div><b>${s.attributes.media_title ?? name(c.entity)}</b><small>${s.attributes.media_artist ?? s.state}</small></div>${icon(s.state === "playing" ? "mdi:pause" : "mdi:play")}</div>`;
       break;
     }
-    case "history-graph": {
-      const lines = (c.entities as string[]).map((_e, i) => {
-        const pts = Array.from({ length: 24 }, (_x, h) => `${(h / 23) * 300},${60 - 15 * i - 18 * Math.sin((h + i * 3) / 4)}`).join(" ");
-        return `<polyline points="${pts}" fill="none" stroke="hsl(${30 + i * 50} 80% 60%)" stroke-width="2"/>`;
-      });
-      el.innerHTML = `<div class="card graph"><small>${c.title}</small><svg viewBox="0 -10 300 100" preserveAspectRatio="none">${lines.join("")}</svg></div>`;
-      break;
-    }
     case "picture-entity":
       el.innerHTML = `<div class="card camera"><span>${icon("mdi:cctv")} ${name(c.entity)}</span></div>`;
       break;

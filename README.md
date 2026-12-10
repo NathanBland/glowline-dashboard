@@ -39,6 +39,24 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
   111+, Safari 16.4+ (iOS 16.4+), Firefox 113+. The Home Assistant Companion
   apps use the system web view, so they follow the same versions.
 
+### What the full dashboard uses
+
+Glowline itself needs nothing else: no button-card, card-mod, layout-card,
+mushroom or mini-graph-card. Each part of the dashboard lights up when its data
+is there and is left out when it isn't.
+
+| For | Install | Required? |
+| --- | --- | --- |
+| The Glowline look (fonts, headings, background) | [Glowline theme](#theme), from `NathanBland/glowline-theme` | Recommended; the cards follow any theme |
+| The 24-hour graphs | Home Assistant's **Recorder** and **History** (on by default) | Yes, for graphs |
+| Rooms | Areas, with devices assigned to them | Yes |
+| Weather in the hero and the Outside line | Any `weather` entity, such as the built-in Met.no forecast | Optional |
+| Game day | [TeamTracker](#teamtracker-setup) from HACS | Optional |
+| Last 3 results | A `rest_command`, a text helper and the Glowline blueprint ([setup](#last-3-results-optional)) | Optional |
+| The channel on game cards | The Jellyfin integration ([setup](#jellyfin-channel-optional)) | Optional |
+| 3D printer card | A printer integration with a `_print_progress` sensor, such as Bambu Lab from HACS | Optional |
+| Network graph | A latency sensor, such as the Ping integration, set as `latency_entities` | Optional |
+
 ## Install
 
 ### HACS (custom repository)
@@ -163,6 +181,21 @@ jellyfin_entity: sensor.jellyfin_next_channel_peaks   # optional, see below
 ```yaml
 type: custom:glowline-printer-card
 progress_entity: sensor.workshop_printer_print_progress
+```
+
+```yaml
+type: custom:glowline-graph-card    # smooth 24 h lines from the recorder
+name: Temperatures · 24 h
+hours_to_show: 24
+entities:
+  - sensor.den_temperature
+  - entity: sensor.den_humidity
+    name: Humidity
+    y_axis: secondary                # its own scale
+  - entity: weather.forecast_home
+    attribute: temperature           # plot an attribute instead of the state
+    name: Outside
+    color: "#38bdf8"
 ```
 
 ```yaml
