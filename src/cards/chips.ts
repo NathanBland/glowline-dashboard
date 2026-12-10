@@ -12,7 +12,7 @@ import {
   type HomeAssistant,
   type LovelaceCardConfig,
 } from "../shared/ha";
-import { byDomain, garageDoors, lightsOn, temperatureOf } from "../shared/model";
+import { areaIcon, byDomain, garageDoors, lightsOn, primaryClimate, roomPlayers, temperatureOf } from "../shared/model";
 
 export type ChipType =
   | "people"
@@ -128,7 +128,7 @@ export function buildChips(
         break;
       }
       case "climate": {
-        const id = c.entity ?? byDomain(hass, "climate", hidden)[0];
+        const id = c.entity ?? primaryClimate(hass, byDomain(hass, "climate", hidden));
         const s = id ? st(id) : undefined;
         if (!s) break;
         const t = temperatureOf(s);
@@ -143,7 +143,7 @@ export function buildChips(
         break;
       }
       case "media": {
-        const players = ids("media_player", () => byDomain(hass, "media_player", hidden));
+        const players = ids("media_player", () => roomPlayers(hass, byDomain(hass, "media_player", hidden)));
         const playing = players.filter((id) => st(id)?.state === "playing");
         const awake = players.filter((id) => ["paused", "on", "idle"].includes(st(id)?.state ?? ""));
         const id = playing[0] ?? awake[0];
@@ -231,7 +231,7 @@ export function buildChips(
         const path = c.path ?? c.area ?? "";
         out.push({
           key,
-          icon: c.icon ?? area?.icon ?? "mdi:texture-box",
+          icon: c.icon ?? areaIcon(hass, c.area, "mdi:texture-box"),
           text: c.name ?? area!.name,
           active: !!path && location.pathname.endsWith(`/${path.replace(/^\//, "")}`),
           tap: () => go(path),

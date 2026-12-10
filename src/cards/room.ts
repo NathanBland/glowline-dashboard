@@ -3,7 +3,7 @@ import { tokens } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { navigate, numeric, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
+import { areaIcon, roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
 import { friendlyName } from "../shared/ha";
 
 export interface RoomConfig extends LovelaceCardConfig, RoomOverrides {
@@ -94,7 +94,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
 
   private get _icon(): string {
     const c = this._config;
-    return c.icon ?? (c.area && this.hass?.areas?.[c.area]?.icon) ?? "mdi:sofa-outline";
+    return c.icon ?? (this.hass ? areaIcon(this.hass, c.area) : "mdi:sofa-outline");
   }
 
   private _open = () => {

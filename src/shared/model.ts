@@ -3,6 +3,7 @@ import {
   areaEntities,
   deviceClass,
   domain,
+  entityArea,
   numeric,
   visibleEntities,
   type HassEntity,
@@ -168,3 +169,73 @@ export const garageDoors = (hass: HomeAssistant, hidden: string[] = []): string[
   byDomain(hass, "cover", hidden).filter((id) => ["garage", "gate"].includes(deviceClass(hass.states[id]) ?? ""));
 
 export const OPEN_STATES = ["unlocked", "open", "opening", "on", "jammed", "unlocking"];
+
+/**
+ * The main thermostat: one that is running and reports a temperature beats a
+ * space heater that is off. Ties keep the original order.
+ */
+export function primaryClimate(hass: HomeAssistant, ids: string[]): string | undefined {
+  const score = (id: string) => {
+    const s = hass.states[id];
+    if (!s || s.state === "unavailable") return -1;
+    return (s.state !== "off" ? 2 : 0) + (temperatureOf(s) !== undefined ? 1 : 0);
+  };
+  return [...ids].sort((a, b) => score(b) - score(a))[0];
+}
+
+/**
+ * Media players worth showing: available ones in an area (when any are),
+ * playing or paused first. Phones and browser sessions usually have no area.
+ */
+export function roomPlayers(hass: HomeAssistant, ids: string[]): string[] {
+  const live = ids.filter((id) => domain(id) === "media_player" && !["unavailable", "unknown"].includes(hass.states[id]?.state));
+  const placed = live.filter((id) => entityArea(hass, id));
+  const rank = (id: string) => (["playing", "paused"].includes(hass.states[id].state) ? 0 : hass.states[id].state === "off" ? 2 : 1);
+  return (placed.length ? placed : live).sort((a, b) => rank(a) - rank(b));
+}
+
+const AREA_ICONS: [RegExp, string][] = [
+  [/living|lounge|family|den\b/i, "mdi:sofa-outline"],
+  [/kitchen/i, "mdi:fridge-outline"],
+  [/bed|nursery|guest/i, "mdi:bed-outline"],
+  [/office|study|desk/i, "mdi:desk"],
+  [/bath|toilet|powder|shower/i, "mdi:shower"],
+  [/entry|hall|foyer|mudroom/i, "mdi:door"],
+  [/porch|front/i, "mdi:home-outline"],
+  [/garage/i, "mdi:garage-variant"],
+  [/up|stairs/i, "mdi:stairs"],
+  [/base|cellar/i, "mdi:home-floor-b"],
+  [/outside|outdoor|yard|garden/i, "mdi:pine-tree"],
+  [/patio|deck|terrace|balcony/i, "mdi:flower-outline"],
+  [/pantry|storage|closet/i, "mdi:archive-outline"],
+  [/laundry|utility/i, "mdi:washing-machine"],
+  [/dining/i, "mdi:silverware-fork-knife"],
+  [/lab|server|network/i, "mdi:server"],
+  [/gym|fitness/i, "mdi:dumbbell"],
+  [/attic/i, "mdi:home-roof"],
+];
+
+/** An area's own icon, else one guessed from its name. */
+export function areaIcon(hass: HomeAssistant, areaId: string | undefined, fallback = "mdi:sofa-outline"): string {
+  const a = areaId ? hass.areas?.[areaId] : undefined;
+  if (a?.icon) return a.icon;
+  return AREA_ICONS.find(([re]) => re.test(a?.name ?? areaId ?? ""))?.[1] ?? fallback;
+}
+
+/** Entities of devices that a printer card already covers (fans, lights, switches). */
+export function printerDeviceEntities(hass: HomeAssistant): Set<string> {
+  const devices = new Set(
+    Object.keys(hass.states)
+      .filter((id) => id.endsWith("_print_progress"))
+      .map((id) => hass.entities?.[id]?.device_id)
+      .filter(Boolean),
+  );
+  return new Set(Object.values(hass.entities ?? {}).filter((e) => e.device_id && devices.has(e.device_id)).map((e) => e.entity_id));
+}
+
+/** Entities that share a device with an entity matching `on` (say, a vacuum's map camera). */
+export function onDeviceOf(hass: HomeAssistant, ids: string[], on: (id: string) => boolean): Set<string> {
+  const dev = (id: string) => hass.entities?.[id]?.device_id;
+  const devices = new Set(Object.keys(hass.states).filter(on).map(dev).filter(Boolean));
+  return new Set(ids.filter((id) => devices.has(dev(id))));
+}

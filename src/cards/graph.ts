@@ -134,15 +134,18 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
       if (now !== undefined) samples.push({ t: end - 1, v: now });
       return bucketize(samples, start, end, count);
     });
-    const primary = series.filter((_s, i) => list[i].y_axis !== "secondary");
-    const secondary = series.filter((_s, i) => list[i].y_axis === "secondary");
+    // A line in another unit (ms next to %) gets the second scale unless set.
+    const unit0 = this._unit(list[0]);
+    const second = list.map((e) => e.y_axis === "secondary" || (e.y_axis === undefined && this._unit(e) !== unit0));
+    const primary = series.filter((_s, i) => !second[i]);
+    const secondary = series.filter((_s, i) => second[i]);
     const r1 = extent(primary);
     const r2 = extent(secondary);
     const first = list[0];
     const value = this._current(first);
     const shown = value === undefined ? "–" : String(Math.round(value * 100) / 100);
     const paths = series.map((vals, i) => {
-      const range = list[i].y_axis === "secondary" ? r2 : r1;
+      const range = second[i] ? r2 : r1;
       if (!range) return { line: "", area: "" };
       // Keep the line inside the box so the 3 px stroke isn't clipped.
       const pts = toPoints(vals, range, W, H - 6).map(([x, y]) => [x, y + 3] as [number, number]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildAreaView, buildDashboard, buildHomeView, findTeams, orderedAreas } from "../src/strategy/build";
-import { fakeHass } from "./fake-hass";
+import { buildAreaView, buildDashboard, buildHomeView, findTeams, orderedAreas, uniqueGames } from "../src/strategy/build";
+import { ent, fakeHass } from "./fake-hass";
 
 const cfg = { type: "custom:glowline" };
 const types = (cards: any[]): string[] => cards.flatMap((c) => [c.type, ...(c.cards ? types(c.cards) : [])]);
@@ -94,5 +94,15 @@ describe("strategy", () => {
   it("an empty area still renders the switcher and banner", () => {
     const v = buildAreaView(fakeHass(), cfg, "porch");
     expect(v.sections.length).toBe(1);
+  });
+});
+
+describe("game dedupe", () => {
+  it("shows one card when two tracked teams play each other", () => {
+    const hass = fakeHass();
+    const game = { league: "NHL", sport: "hockey", date: "2026-12-10T02:00Z" };
+    hass.states["sensor.otters"] = ent("sensor.otters", "PRE", { ...game, team_abbr: "OTR", opponent_abbr: "SPK" });
+    hass.states["sensor.peaks"] = ent("sensor.peaks", "PRE", { ...game, team_abbr: "SPK", opponent_abbr: "OTR" });
+    expect(uniqueGames(hass, ["sensor.otters", "sensor.peaks"])).toEqual(["sensor.otters"]);
   });
 });
