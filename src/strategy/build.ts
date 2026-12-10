@@ -153,7 +153,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
       column_span: 4,
       cards: [
         heading("Game day", "mdi:trophy-outline"),
-        { type: "custom:glowline-grid-card", min_width: 250, cards: teams.map((entity) => ({ type: "custom:glowline-game-card", entity })), ...FULL },
+        { type: "custom:glowline-grid-card", min_width: 250, fit: true, cards: teams.map((entity) => ({ type: "custom:glowline-game-card", entity })), ...FULL },
       ],
     });
 

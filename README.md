@@ -18,7 +18,19 @@ editors, plus a dashboard strategy that builds the whole thing from your areas.
 Glowline needs no other custom cards: no button-card, card-mod, layout-card
 or mushroom.
 
-<!-- Screenshots: docs/screenshots/{home-dark,home-light,room-dark,mobile}.png -->
+![The home view in dark mode](docs/screenshots/home-dark.png)
+
+<details>
+<summary>More screenshots: light mode, a room view and a phone</summary>
+
+![The home view in light mode](docs/screenshots/home-light.png)
+![A room view in dark mode](docs/screenshots/room-dark.png)
+![A room view in light mode](docs/screenshots/room-light.png)
+<img src="docs/screenshots/mobile-dark.png" alt="The home view on a phone, dark mode" width="300"> <img src="docs/screenshots/mobile-room-light.png" alt="A room view on a phone, light mode" width="300">
+
+</details>
+
+Screenshots come from the demo page with a made-up home (`npm run demo`).
 
 ## Requirements
 
@@ -255,6 +267,8 @@ template:
 npm ci
 npm run watch    # rebuilds dist/glowline.js on save
 npm run check    # eslint, tsc, vitest and the sanitize lint
+npm run demo     # demo page with a made-up home: http://localhost:5174/demo/
+node scripts/screenshots.mjs   # with the demo running: refresh docs/screenshots
 ```
 
 See [AGENTS.md](AGENTS.md) for the layout and the rules on made-up values,

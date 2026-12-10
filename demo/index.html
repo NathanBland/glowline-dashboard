@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glowline demo</title>
+    <style>
+      :root[data-mode="dark"] {
+        --primary-background-color: #15120f;
+        --card-background-color: #1f1b17;
+        --primary-text-color: #f3eee8;
+        --secondary-text-color: #b8ada0;
+      }
+      :root[data-mode="light"] {
+        --primary-background-color: #f4efe8;
+        --card-background-color: #fbf8f4;
+        --primary-text-color: #2a241e;
+        --secondary-text-color: #6d6257;
+      }
+      :root {
+        --primary-color: #3396ff;
+        --ha-card-border-radius: 10.4px;
+        --primary-font-family: "Inter Variable", Inter, system-ui, -apple-system, "SF Pro Text", Roboto, sans-serif;
+        color-scheme: light dark;
+      }
+      html {
+        min-height: 100%;
+        background:
+          radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, #9a8670 34%, transparent), transparent 60%),
+          radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, #7a6a58 22%, transparent), transparent 60%) fixed,
+          color-mix(in srgb, var(--primary-background-color) 90%, #6b5a48);
+      }
+      body {
+        margin: 0;
+        font-family: var(--primary-font-family);
+        color: var(--primary-text-color);
+      }
+      #view {
+        display: grid;
+        gap: 24px 16px;
+        padding: 16px;
+        max-width: 1600px;
+        margin: 0 auto;
+        align-items: start;
+        grid-auto-flow: row dense;
+      }
+      .section {
+        display: grid;
+        gap: 8px;
+        align-content: start;
+      }
+      .section > * { min-width: 0; }
+      .native svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+      .heading { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; padding: 12px 2px 2px; color: color-mix(in srgb, var(--primary-text-color) 85%, transparent); }
+      .heading svg { fill: var(--secondary-text-color); }
+      .card {
+        background: color-mix(in srgb, var(--primary-text-color) 5%, var(--card-background-color));
+        border-radius: 10.4px;
+        padding: 14px 16px;
+        box-sizing: border-box;
+      }
+      .card small { display: block; color: var(--secondary-text-color); font-size: 12.5px; }
+      .card b { font-weight: 600; font-size: 14px; }
+      .tile, .media { display: flex; align-items: center; gap: 12px; }
+      .tile svg { fill: var(--secondary-text-color); }
+      .media .art { width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, #3b82f6, #a855f7); color: #fff; }
+      .media > div:nth-child(2) { flex: 1; min-width: 0; }
+      .thermo { text-align: center; }
+      .thermo .ring { margin: 10px auto 4px; width: 170px; height: 170px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(from 225deg, #ff9b52 0 62%, color-mix(in srgb, var(--primary-text-color) 10%, transparent) 62% 75%, transparent 75%); }
+      .thermo .ring > div { width: 146px; height: 146px; border-radius: 50%; background: color-mix(in srgb, var(--primary-text-color) 5%, var(--card-background-color)); display: grid; place-content: center; }
+      .thermo .ring b { font-size: 40px; font-weight: 400; }
+      .graph svg { width: 100%; height: 120px; display: block; margin-top: 8px; }
+      .camera { aspect-ratio: 16 / 9; padding: 0; display: flex; align-items: flex-end; background: linear-gradient(160deg, #334155, #0f172a); color: #e2e8f0; }
+      .camera span { display: flex; gap: 6px; align-items: center; padding: 10px 12px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <script type="module" src="./dist/demo.js"></script>
+  </body>
+</html>

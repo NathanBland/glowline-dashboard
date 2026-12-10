@@ -9,6 +9,8 @@ export interface GridConfig extends LovelaceCardConfig {
   /** Minimum card width in px for the auto-fill grid (default 160). */
   min_width?: number;
   gap?: number;
+  /** Stretch cards to fill the row (auto-fit) instead of keeping empty tracks (auto-fill). */
+  fit?: boolean;
   title?: string;
   icon?: string;
 }
@@ -64,7 +66,7 @@ export class GlowlineGridCard extends GlowlineCard<GridConfig> {
     return html`${c.title
         ? html`<div class="head">${c.icon ? html`<ha-icon .icon=${c.icon}></ha-icon>` : nothing}<span>${c.title}</span></div>`
         : nothing}
-      <div class="grid" style="--min:${c.min_width ?? 160}px;--gap:${c.gap ?? 12}px">${this._cards}</div>`;
+      <div class="grid" style="--min:${c.min_width ?? 160}px;--gap:${c.gap ?? 12}px;--fill:${c.fit ? "auto-fit" : "auto-fill"}">${this._cards}</div>`;
   }
 
   static styles = [
@@ -72,7 +74,7 @@ export class GlowlineGridCard extends GlowlineCard<GridConfig> {
     css`
       .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(var(--min), 100%), 1fr));
+        grid-template-columns: repeat(var(--fill, auto-fill), minmax(min(var(--min), 100%), 1fr));
         gap: var(--gap);
         grid-auto-flow: row dense;
       }

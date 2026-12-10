@@ -554,7 +554,10 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       }
       .fs {
         margin-top: 3px;
-        font-size: 13px;
+        font-size: 12.5px;
+        letter-spacing: -0.2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
@@ -562,7 +565,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       }
       .fs b {
         font-weight: 800;
-        margin-right: 5px;
+        margin-right: 4px;
         font-size: 11px;
       }
       .fg.w .fs b {

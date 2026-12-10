@@ -13,6 +13,10 @@ bundled into one file, `dist/glowline.js`.
 - `src/strategy/`: the `custom:glowline` dashboard strategy. `build.ts` is pure
   and unit-tested; `strategy.ts` registers the element.
 - `test/`: vitest tests against a made-up home in `test/fake-hass.ts`.
+- `demo/`: a page that renders the strategy outside Home Assistant with a
+  made-up home (`demo/home.ts`); native HA cards are simple stand-ins.
+  `npm run demo` serves it; `scripts/screenshots.mjs` refreshes the README
+  screenshots from it.
 
 `dist/glowline.js` is committed, because HACS serves it from the repository.
 Rebuild it with `npm run build` whenever `src/` changes; CI fails if it is stale.

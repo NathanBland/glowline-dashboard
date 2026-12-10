@@ -84,6 +84,7 @@ ALLOWED_HOSTS = (
     "lit.dev",
     "npmjs.com",
     "mozilla.org",
+    "w3.org",
 )
 ALLOWED_HOST_SUFFIXES = (".example", ".test", ".invalid", ".localhost")
 HOME_SUFFIXES = (
