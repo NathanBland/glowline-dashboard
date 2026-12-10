@@ -164,7 +164,11 @@ function favoriteCards(hass: HomeAssistant, ids: string[]): Card[] {
     cards.push({
       type: "custom:glowline-grid-card",
       min_width: 150,
-      cards: scenes.map((entity) => ({ type: "custom:glowline-scene-card", entity, group: scenes.filter((s) => domain(s) === "scene") })),
+      cards: scenes.map((entity) => {
+        const name = shortName(hass, entity);
+        const icon = hass.states[entity].attributes.icon ?? sceneIcon(name);
+        return { type: "custom:glowline-scene-card", entity, name, ...(icon ? { icon } : {}), group: scenes.filter((s) => domain(s) === "scene") };
+      }),
       ...FULL,
     });
   if (lights.length)

@@ -292,6 +292,8 @@ export function shortName(hass: HomeAssistant, id: string, areaId?: string): str
     const rest = name.slice(area.length).replace(/^\s*[-:–]?\s*/, "");
     if (rest) name = rest;
   }
+  // "kitchen-evening" → "Kitchen evening".
+  if (!name.includes(" ") && /[-_]/.test(name)) name = name.replace(/[-_]+/g, " ");
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

@@ -117,6 +117,8 @@ describe("picking for a real home", () => {
     expect(shortName(hass, "vacuum.den_robot")).toBe("Den robot");
     hass.states["scene.den_cozy"] = ent("scene.den_cozy", "", { friendly_name: "Den - Cozy" });
     expect(shortName(hass, "scene.den_cozy", "den")).toBe("Cozy");
+    hass.states["scene.den_evening"] = ent("scene.den_evening", "", { friendly_name: "den-evening" });
+    expect(shortName(hass, "scene.den_evening")).toBe("Den evening");
   });
   it("guesses a room icon from the name", () => {
     const hass = fakeHass();

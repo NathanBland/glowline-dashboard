@@ -47,7 +47,7 @@ export class GlowlineMediaCard extends GlowlineCard<MediaConfig> {
   }
 
   getGridOptions() {
-    return { columns: 12, rows: 2, min_rows: 1 };
+    return { columns: 12, rows: "auto" as const, min_rows: 1 };
   }
 
   private _call(service: string, data: Record<string, unknown> = {}) {
