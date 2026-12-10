@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  asset:
+    name: Attach glowline.js
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the tag matches package.json
+        run: |
+          v="$(node -p 'require("./package.json").version')"
+          test "${GITHUB_REF_NAME#v}" = "$v" || { echo "Tag $GITHUB_REF_NAME does not match package.json $v"; exit 1; }
+      - run: npm run build
+      - run: git diff --exit-code dist/glowline.js
+      - run: gh release upload "$GITHUB_REF_NAME" dist/glowline.js --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

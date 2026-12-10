@@ -1,0 +1,45 @@
+name: Bug report
+description: Something looks or works wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you paste YAML, logs or screenshots, remove anything personal:
+        names, addresses, hostnames, IP addresses, camera images and tokens.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Glowline version
+      description: The HACS version, or the release you copied by hand.
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or app, and device
+      placeholder: "Safari 26 on iPhone, Companion app on Android, Chrome 142 on Windows"
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Card or dashboard YAML
+      render: yaml
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, browser console errors or anything else

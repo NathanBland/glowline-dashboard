@@ -30,3 +30,14 @@ export class GlowlineDashboardStrategy extends HTMLElement {
 }
 
 customElements.define("ll-strategy-dashboard-glowline", GlowlineDashboardStrategy);
+
+// List the strategy in the "new dashboard" dialog.
+const w = window as unknown as { customStrategies?: Record<string, unknown>[] };
+w.customStrategies = w.customStrategies ?? [];
+w.customStrategies.push({
+  type: "glowline",
+  strategyType: "dashboard",
+  name: "Glowline",
+  description: "A glowing home view with one sub-view per area.",
+  documentationURL: "https://github.com/NathanBland/glowline-dashboard",
+});

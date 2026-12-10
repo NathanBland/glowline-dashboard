@@ -43,16 +43,17 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
 
 ### HACS (custom repository)
 
+[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=NathanBland&repository=glowline-dashboard&category=plugin)
+
+Or by hand:
+
 1. In HACS, open the menu (⋮) → **Custom repositories**.
 2. Add `https://github.com/NathanBland/glowline-dashboard` with the type **Dashboard**.
 3. Find **Glowline** in HACS, then download it.
 4. Reload the browser (on the Companion app, clear the frontend cache under
    **Settings → Companion app → Debugging**).
 
-HACS adds the resource `/hacsfiles/glowline/glowline.js` for you.
-
-> HACS can only download from repositories it can see. While this repository
-> is private, use the manual install.
+HACS adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
 
 ### Manual
 
