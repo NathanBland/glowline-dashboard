@@ -39,6 +39,24 @@ describe("strategy", () => {
     expect(v.dense_section_placement).toBe(true);
   });
 
+  it("home view gives Climate one column after Game day, so it packs beside Rooms", () => {
+    const v = buildHomeView(fakeHass(), cfg);
+    const title = (sec: any) => sec.cards.find((c: any) => c.type === "heading")?.heading;
+    const order = v.sections.map(title).filter(Boolean);
+    expect(order.indexOf("Climate")).toBeGreaterThan(order.indexOf("Game day"));
+    const climate = v.sections.find((sec) => title(sec) === "Climate")!;
+    expect(climate.column_span).toBe(1);
+  });
+
+  it("native tiles get the controls for their domain", () => {
+    const cards = buildHomeView(fakeHass(), cfg).sections.flatMap((s) => s.cards);
+    const lock = cards.find((c: any) => c.type === "tile" && c.entity.startsWith("lock."));
+    if (lock) expect(lock).toMatchObject({ features: [{ type: "lock-commands" }], grid_options: { columns: 6 } });
+    const vac = cards.find((c: any) => c.type === "tile" && c.entity.startsWith("vacuum."));
+    if (vac) expect(vac.features[0].type).toBe("vacuum-commands");
+    expect(lock ?? vac).toBeDefined();
+  });
+
   it("leaves out game day when asked", () => {
     const v = buildHomeView(fakeHass(), { ...cfg, game_day: false });
     expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("custom:glowline-game-card");
@@ -47,12 +65,21 @@ describe("strategy", () => {
   it("area view has the switcher, banner, scenes and lights", () => {
     const v = buildAreaView(fakeHass(), cfg, "den");
     const cards = v.sections.flatMap((s) => s.cards);
-    expect(cards[0].chips.map((c: any) => c.area)).toEqual(["den", "attic", "porch"]);
+    expect(cards[0].chips.map((c: any) => c.area ?? c.name)).toEqual(["Home", "den", "attic", "porch"]);
+    expect(cards[0].chips[0]).toMatchObject({ type: "area", path: "home" });
     expect(cards[1]).toMatchObject({ type: "custom:glowline-room-card", area: "den", variant: "banner" });
     const all = types(cards);
     expect(all).toContain("custom:glowline-scene-card");
     expect(all).toContain("custom:glowline-light-card");
     expect(all).not.toContain("custom:glowline-printer-card");
+  });
+
+  it("area view puts scenes in the top section and uses three columns", () => {
+    const v = buildAreaView(fakeHass(), cfg, "den");
+    expect(v.max_columns).toBe(3);
+    expect(v.sections[0].column_span).toBe(3);
+    expect(types(v.sections[0].cards.flatMap((c: any) => c.cards ?? [c]))).toContain("custom:glowline-scene-card");
+    expect(v.sections.flatMap((s) => s.cards).some((c: any) => c.type === "heading" && c.heading === "Scenes")).toBe(false);
   });
 
   it("an empty area still renders the switcher and banner", () => {

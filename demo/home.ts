@@ -38,7 +38,7 @@ const defs: Def[] = [
   { id: "scene.living_movie", state: iso(25), area: "living_room", attrs: { friendly_name: "Movie Night" } },
   { id: "scene.living_bright", state: iso(500), area: "living_room", attrs: { friendly_name: "Bright" } },
   { id: "scene.living_evening", state: iso(900), area: "living_room", attrs: { friendly_name: "Evening" } },
-  { id: "climate.hallway", state: "heat", area: "living_room", attrs: { friendly_name: "Hallway", current_temperature: 70, temperature: 71, hvac_action: "heating", unit_of_measurement: "°F" } },
+  { id: "climate.hallway", state: "heat", area: "living_room", attrs: { friendly_name: "Hallway", current_temperature: 70, temperature: 71, hvac_action: "heating", hvac_modes: ["off", "heat", "cool", "heat_cool"], unit_of_measurement: "°F" } },
   // Kitchen.
   { id: "light.kitchen_pendants", state: "off", area: "kitchen", attrs: { friendly_name: "Pendants", supported_color_modes: ["brightness"] } },
   { id: "light.kitchen_under_cabinet", state: "off", area: "kitchen", attrs: { friendly_name: "Under Cabinet", supported_color_modes: ["onoff"] } },
@@ -58,6 +58,7 @@ const defs: Def[] = [
   { id: "camera.front_porch", state: "idle", area: "patio", attrs: { friendly_name: "Front Porch" } },
   // House.
   { id: "lock.front_door", state: "locked", attrs: { friendly_name: "Front Door" } },
+  { id: "lock.back_door", state: "locked", attrs: { friendly_name: "Back Door" } },
   { id: "cover.garage_door", state: "closed", attrs: { friendly_name: "Garage Door", device_class: "garage" } },
   { id: "person.sam_sample", state: "home", attrs: { friendly_name: "Sam" } },
   { id: "person.riley_sample", state: "not_home", attrs: { friendly_name: "Riley" } },

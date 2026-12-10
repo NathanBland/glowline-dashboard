@@ -51,7 +51,7 @@
       }
       .section > * { min-width: 0; }
       .native svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
-      .heading { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; padding: 12px 2px 2px; color: color-mix(in srgb, var(--primary-text-color) 85%, transparent); }
+      .heading { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.2px; padding: 12px 2px 2px; color: color-mix(in srgb, var(--primary-text-color) 80%, transparent); }
       .heading svg { fill: var(--secondary-text-color); }
       .card {
         background: color-mix(in srgb, var(--primary-text-color) 5%, var(--card-background-color));
@@ -61,7 +61,11 @@
       }
       .card small { display: block; color: var(--secondary-text-color); font-size: 12.5px; }
       .card b { font-weight: 600; font-size: 14px; }
-      .tile, .media { display: flex; align-items: center; gap: 12px; }
+      .media, .tile .row { display: flex; align-items: center; gap: 12px; }
+      .feat { display: flex; gap: 8px; margin-top: 12px; }
+      .feat span { flex: 1; display: grid; place-items: center; height: 36px; border-radius: 9px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
+      .feat span svg { width: 18px; height: 18px; fill: var(--primary-text-color); }
+      .feat span.on { background: #ff7a2f; }
       .tile svg { fill: var(--secondary-text-color); }
       .media .art { width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, #3b82f6, #a855f7); color: #fff; }
       .media > div:nth-child(2) { flex: 1; min-width: 0; }

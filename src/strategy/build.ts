@@ -43,6 +43,39 @@ const FULL = { grid_options: { columns: "full" } };
 
 const heading = (heading: string, icon?: string): Card => ({ type: "heading", heading, icon, heading_style: "title" });
 
+const HVAC_ORDER = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off"];
+
+// A native tile with the controls that fit its domain. Locks and covers come in
+// pairs (half width); everything else is full width.
+function tile(hass: HomeAssistant, entity: string): Card {
+  const d = domain(entity);
+  const half = ["lock", "cover", "switch", "input_boolean"].includes(d);
+  const features: Card[] =
+    d === "lock"
+      ? [{ type: "lock-commands" }]
+      : d === "cover"
+        ? [{ type: "cover-open-close" }]
+        : d === "vacuum"
+          ? [{ type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] }]
+          : d === "fan" && hass.states[entity]?.attributes.percentage !== undefined
+            ? [{ type: "fan-speed" }]
+            : d === "climate"
+              ? [{ type: "target-temperature" }]
+              : [];
+  return { type: "tile", entity, ...(features.length ? { features, features_position: "bottom", vertical: false } : {}), grid_options: { columns: half ? 6 : "full" } };
+}
+
+function thermostat(hass: HomeAssistant, entity: string): Card {
+  const modes = (hass.states[entity]?.attributes.hvac_modes as string[] | undefined) ?? [];
+  const hvac_modes = HVAC_ORDER.filter((m) => modes.includes(m));
+  return {
+    type: "thermostat",
+    entity,
+    ...(hvac_modes.length > 1 ? { features: [{ type: "climate-hvac-modes", hvac_modes }] } : {}),
+    ...FULL,
+  };
+}
+
 export function orderedAreas(hass: HomeAssistant, config: GlowlineStrategyConfig): string[] {
   const hidden = config.hidden_areas ?? [];
   if (config.areas?.length) return config.areas.filter((a) => hass.areas?.[a] && !hidden.includes(a));
@@ -88,16 +121,17 @@ function favoriteCards(hass: HomeAssistant, ids: string[]): Card[] {
       cards: lights.map((entity) => ({ type: "custom:glowline-light-card", entity })),
       ...FULL,
     });
-  for (const entity of other) cards.push({ type: "tile", entity, grid_options: { columns: 12 } });
+  for (const entity of other) cards.push(tile(hass, entity));
   return cards;
 }
 
-function climateCards(ids: string[], title: string, hoursSensors: string[]): Card[] {
+function climateCards(hass: HomeAssistant, ids: string[], title: string, hoursSensors: string[]): Card[] {
   const climates = ids.filter((id) => domain(id) === "climate");
   const fans = ids.filter((id) => domain(id) === "fan" || (domain(id) === "switch" && /heater|fan/i.test(id)));
   const cards: Card[] = [];
-  for (const entity of climates) cards.push({ type: "thermostat", entity, ...FULL });
-  for (const entity of fans) cards.push({ type: "tile", entity, grid_options: { columns: 12 } });
+  // The first thermostat gets the full dial; others (space heaters) are tiles.
+  climates.forEach((entity, i) => cards.push(i === 0 ? thermostat(hass, entity) : tile(hass, entity)));
+  for (const entity of fans) cards.push(tile(hass, entity));
   if (hoursSensors.length)
     cards.push({ type: "history-graph", title, hours_to_show: 24, entities: hoursSensors.slice(0, 6), ...FULL });
   return cards;
@@ -141,11 +175,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (favs.length) rooms.push(heading("Favorites", "mdi:star-outline"), ...favoriteCards(hass, favs));
   if (rooms.length) sections.push({ type: "grid", column_span: 2, cards: rooms });
 
-  // 3. Climate.
-  const climate = climateCards(all, "Temperature, last 24 hours", sensorsOf(hass, all, "temperature"));
-  if (climate.length) sections.push({ type: "grid", column_span: 2, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
-
-  // 4. Game day.
+  // 3. Game day.
   const teams = config.game_day === false ? [] : findTeams(hass, config);
   if (teams.length)
     sections.push({
@@ -157,22 +187,27 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
       ],
     });
 
+  // 4. Climate. One column; dense placement fills it in beside Rooms on wide
+  // screens, while phones show it after Game day.
+  const climate = climateCards(hass, all, "Temperatures · 24 h", sensorsOf(hass, all, "temperature"));
+  if (climate.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
+
   // 5. Security.
   const cams = all.filter((id) => domain(id) === "camera");
   const locks = all.filter((id) => domain(id) === "lock");
   const garages = garageDoors(hass, hidden);
   const security: Card[] = [
     ...cams.slice(0, 2).map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, ...FULL })),
-    ...[...locks, ...garages].map((entity) => ({ type: "tile", entity, grid_options: { columns: 12 } })),
+    ...[...locks, ...garages].map((entity) => tile(hass, entity)),
   ];
-  if (security.length) sections.push({ type: "grid", column_span: 2, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
+  if (security.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
 
   // 6. Now playing.
   const players = all.filter((id) => domain(id) === "media_player").slice(0, 4);
   if (players.length)
     sections.push({
       type: "grid",
-      column_span: 2,
+      column_span: 1,
       cards: [heading("Now playing", "mdi:play-circle-outline"), ...players.map((entity) => ({ type: "media-control", entity, ...FULL }))],
     });
 
@@ -180,11 +215,11 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const vacuums = all.filter((id) => domain(id) === "vacuum");
   const printers = all.filter((id) => id.endsWith("_print_progress"));
   const around: Card[] = [
-    ...vacuums.map((entity) => ({ type: "tile", entity, grid_options: { columns: 12 } })),
+    ...vacuums.map((entity) => tile(hass, entity)),
     ...printers.map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...FULL })),
-    ...(config.latency_entities ?? []).map((entity) => ({ type: "tile", entity, grid_options: { columns: 12 } })),
+    ...(config.latency_entities ?? []).map((entity) => tile(hass, entity)),
   ];
-  if (around.length) sections.push({ type: "grid", column_span: 2, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
+  if (around.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
 
   return {
     title: "Home",
@@ -207,56 +242,59 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const of = (d: string) => ids.filter((id) => domain(id) === d);
   const sections: Section[] = [];
 
+  // Top: room chips (Home first), the banner, and the room's scenes in one row.
+  const scenes = of("scene");
   sections.push({
     type: "grid",
-    column_span: 4,
+    column_span: 3,
     cards: [
-      { type: "custom:glowline-chips-card", chips: orderedAreas(hass, config).map((a) => ({ type: "area", area: a, path: a })), ...FULL },
+      {
+        type: "custom:glowline-chips-card",
+        chips: [{ type: "area", name: "Home", icon: "mdi:home-variant", path: "home" }, ...orderedAreas(hass, config).map((a) => ({ type: "area", area: a, path: a }))],
+        ...FULL,
+      },
       { type: "custom:glowline-room-card", area: areaId, variant: "banner", hidden_entities: hidden.length ? hidden : undefined, ...FULL },
+      ...(scenes.length
+        ? [{ type: "custom:glowline-grid-card", min_width: 140, cards: scenes.map((entity) => ({ type: "custom:glowline-scene-card", entity, group: scenes })), ...FULL }]
+        : []),
     ],
   });
 
-  const scenes = of("scene");
   const lights = of("light");
-  const lighting: Card[] = [];
-  if (scenes.length)
-    lighting.push(heading("Scenes", "mdi:palette-outline"), {
-      type: "custom:glowline-grid-card",
-      min_width: 150,
-      cards: scenes.map((entity) => ({ type: "custom:glowline-scene-card", entity, group: scenes })),
-      ...FULL,
-    });
   if (lights.length)
-    lighting.push(heading("Lights", "mdi:lightbulb-group-outline"), {
-      type: "custom:glowline-grid-card",
-      min_width: 160,
-      cards: lights.map((entity) => ({ type: "custom:glowline-light-card", entity })),
-      ...FULL,
+    sections.push({
+      type: "grid",
+      column_span: 2,
+      cards: [
+        heading("Lights", "mdi:lightbulb-group-outline"),
+        { type: "custom:glowline-grid-card", min_width: 160, cards: lights.map((entity) => ({ type: "custom:glowline-light-card", entity })), ...FULL },
+      ],
     });
-  if (lighting.length) sections.push({ type: "grid", column_span: 2, cards: lighting });
 
   const graph = [...sensorsOf(hass, ids, "temperature"), ...sensorsOf(hass, ids, "humidity")];
-  const climate = climateCards(ids, "Last 24 hours", graph);
-  if (climate.length) sections.push({ type: "grid", column_span: 2, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
+  const climate = climateCards(hass, ids, "Climate · 24 h", graph);
+  if (climate.length) sections.push({ type: "grid", column_span: 1, cards: climate });
 
+  const media = of("media_player").map((entity) => ({ type: "media-control", entity, ...FULL }));
   const devices: Card[] = [
     ...of("camera").map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, ...FULL })),
-    ...of("media_player").map((entity) => ({ type: "media-control", entity, ...FULL })),
-    ...ids
-      .filter((id) => OTHER_DOMAINS.includes(domain(id)) && !(domain(id) === "fan"))
-      .map((entity) => ({ type: "tile", entity, grid_options: { columns: 12 } })),
+    ...ids.filter((id) => OTHER_DOMAINS.includes(domain(id)) && domain(id) !== "fan").map((entity) => tile(hass, entity)),
     ...ids
       .filter((id) => id.endsWith("_print_progress"))
       .map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...FULL })),
   ];
-  if (devices.length) sections.push({ type: "grid", column_span: 2, cards: [heading("Devices", "mdi:devices"), ...devices] });
+  const side: Card[] = [
+    ...(media.length ? [heading("Media", "mdi:speaker"), ...media] : []),
+    ...(devices.length ? [heading("Devices", "mdi:devices"), ...devices] : []),
+  ];
+  if (side.length) sections.push({ type: "grid", column_span: 1, cards: side });
 
   return {
     title: area.name,
     path: areaId,
     icon: area.icon ?? undefined,
     type: "sections",
-    max_columns: 4,
+    max_columns: 3,
     dense_section_placement: true,
     top_margin: false,
     subview: true,

@@ -89,7 +89,15 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (open_.length ? "mdi:lock-open-variant" : "mdi:lock"),
-          text: c.name ?? (open_.length ? (open_.length === 1 ? friendlyName(hass, open_[0]) : `${open_.length} unlocked`) : "Locked"),
+          text:
+            c.name ??
+            (locks.length === 1
+              ? `${friendlyName(hass, locks[0])} ${st(locks[0])?.state ?? "unknown"}`
+              : open_.length
+                ? open_.length === 1
+                  ? `${friendlyName(hass, open_[0])} unlocked`
+                  : `${open_.length} unlocked`
+                : "Doors locked"),
           alert: open_.length > 0,
           tap: () => open(open_[0] ?? locks[0]),
         });
@@ -102,7 +110,7 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (open_.length ? "mdi:garage-open-variant" : "mdi:garage-variant"),
-          text: c.name ?? (open_.length ? `${open_.length === 1 ? "Garage" : `${open_.length} doors`} open` : "Closed"),
+          text: c.name ?? (open_.length ? `${open_.length} garage open` : "Garage closed"),
           alert: open_.length > 0,
           tap: () => open(open_[0] ?? doors[0]),
         });
@@ -113,7 +121,7 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (on.length ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline"),
-          text: c.name ?? (on.length ? `${on.length} on` : "Off"),
+          text: c.name ?? `${on.length} lights on`,
           color: on.length ? "var(--gl-amber)" : undefined,
           tap: on.length ? () => open(on[0]) : undefined,
         });
@@ -128,7 +136,7 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (action === "heating" ? "mdi:fire" : action === "cooling" ? "mdi:snowflake" : "mdi:thermostat"),
-          text: c.name ?? `${t === undefined ? "–" : Math.round(t)}°${s.attributes.temperature ? ` → ${Math.round(s.attributes.temperature)}°` : ""}`,
+          text: c.name ?? `${t === undefined ? "–" : Math.round(t)}°${s.attributes.temperature ? ` · set ${Math.round(s.attributes.temperature)}°` : ""}`,
           color: action === "heating" ? "var(--gl-amber)" : action === "cooling" ? "var(--gl-cyan)" : undefined,
           tap: () => open(id!),
         });
@@ -137,29 +145,34 @@ export function buildChips(
       case "media": {
         const players = ids("media_player", () => byDomain(hass, "media_player", hidden));
         const playing = players.filter((id) => st(id)?.state === "playing");
-        if (!playing.length) break;
-        const s = st(playing[0]);
+        const awake = players.filter((id) => ["paused", "on", "idle"].includes(st(id)?.state ?? ""));
+        const id = playing[0] ?? awake[0];
+        if (!id) break;
+        const s = st(id);
         out.push({
           key,
-          icon: c.icon ?? "mdi:play-circle",
-          text: c.name ?? (s.attributes.media_title ?? s.attributes.app_name ?? friendlyName(hass, playing[0])),
+          icon: c.icon ?? (playing.length ? "mdi:play-circle" : "mdi:television-play"),
+          text: c.name ?? (s.attributes.media_title ?? s.attributes.app_name ?? `${friendlyName(hass, id)} on`),
           color: "var(--gl-purple)",
-          tap: () => open(playing[0]),
+          tap: () => open(id),
         });
         break;
       }
       case "vacuum": {
         const vacs = ids("vacuum", () => byDomain(hass, "vacuum", hidden));
-        const busy = vacs.filter((id) => ["cleaning", "returning"].includes(st(id)?.state ?? ""));
-        const err = vacs.filter((id) => st(id)?.state === "error");
-        if (!busy.length && !err.length) break;
+        const known = vacs.filter((id) => st(id));
+        if (!known.length) break;
+        const busy = known.filter((id) => ["cleaning", "returning"].includes(st(id).state));
+        const err = known.filter((id) => st(id).state === "error");
+        const id = err[0] ?? busy[0] ?? known[0];
+        const state = st(id).state.replace(/_/g, " ");
         out.push({
           key,
           icon: c.icon ?? "mdi:robot-vacuum",
-          text: c.name ?? (err.length ? "Vacuum stuck" : st(busy[0]).state === "returning" ? "Returning" : "Cleaning"),
+          text: c.name ?? (err.length ? "Vacuum stuck" : state.charAt(0).toUpperCase() + state.slice(1)),
           alert: err.length > 0,
-          color: "var(--gl-cyan)",
-          tap: () => open((err[0] ?? busy[0])!),
+          color: busy.length ? "var(--gl-cyan)" : undefined,
+          tap: () => open(id),
         });
         break;
       }
@@ -168,9 +181,22 @@ export function buildChips(
         if (!id) break;
         const status = st(id.replace(/_print_progress$/, "_print_status"))?.state;
         const pct = numeric(st(id));
-        if (status && !["running", "prepare", "pause", "printing"].includes(status)) break;
-        if (!status && !pct) break;
-        out.push({ key, icon: c.icon ?? "mdi:printer-3d-nozzle", text: c.name ?? `${Math.round(pct ?? 0)}%`, color: "var(--gl-cyan)", tap: () => open(id) });
+        const running = status ? ["running", "prepare", "pause", "printing"].includes(status) : !!pct;
+        const text = running
+          ? `Printing ${Math.round(pct ?? 0)}%`
+          : status === "finish"
+            ? "Print done"
+            : status === "failed"
+              ? "Print failed"
+              : "Printer idle";
+        out.push({
+          key,
+          icon: c.icon ?? "mdi:printer-3d-nozzle",
+          text: c.name ?? text,
+          alert: status === "failed",
+          color: running ? "var(--gl-cyan)" : undefined,
+          tap: () => open(id),
+        });
         break;
       }
       case "latency": {

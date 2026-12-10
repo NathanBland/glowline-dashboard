@@ -52,12 +52,21 @@ function nativeCard(c: any): HTMLElement {
       const domain = c.entity.split(".")[0];
       const icons: Record<string, string> = { lock: "mdi:lock", cover: "mdi:garage-variant", vacuum: "mdi:robot-vacuum", sensor: "mdi:access-point-network", fan: "mdi:fan" };
       const unit = s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : "";
-      el.innerHTML = `<div class="card tile">${icon(icons[domain] ?? "mdi:toggle-switch")}<div><b>${name(c.entity)}</b><small>${s.state.replace(/_/g, " ")}${unit}</small></div></div>`;
+      const btns: Record<string, string[]> = {
+        "lock-commands": ["mdi:lock", "mdi:lock-open-variant"],
+        "cover-open-close": ["mdi:arrow-up", "mdi:stop", "mdi:arrow-down"],
+        "vacuum-commands": ["mdi:play", "mdi:stop", "mdi:home-import-outline"],
+        "fan-speed": ["mdi:fan-speed-1", "mdi:fan-speed-2", "mdi:fan-speed-3"],
+        "target-temperature": ["mdi:minus", "mdi:plus"],
+      };
+      const feats = (c.features ?? []).map((f: any) => `<div class="feat">${(btns[f.type] ?? []).map((i) => `<span>${icon(i)}</span>`).join("")}</div>`).join("");
+      el.innerHTML = `<div class="card tile"><div class="row">${icon(icons[domain] ?? "mdi:toggle-switch")}<div><b>${name(c.entity)}</b><small>${s.state.replace(/_/g, " ")}${unit}</small></div></div>${feats}</div>`;
       break;
     }
     case "thermostat": {
       const s = st(c.entity);
-      el.innerHTML = `<div class="card thermo"><small>${name(c.entity)}</small><div class="ring"><div><b>${s.attributes.current_temperature}°</b><small>Heating to ${s.attributes.temperature}°F</small></div></div></div>`;
+      const modes = (c.features?.[0]?.hvac_modes ?? []).map((m: string) => `<span class="${m === s.state ? "on" : ""}">${icon({ heat: "mdi:fire", cool: "mdi:snowflake", heat_cool: "mdi:sun-snowflake-variant", off: "mdi:power" }[m] ?? "mdi:thermostat")}</span>`).join("");
+      el.innerHTML = `<div class="card thermo"><small>${name(c.entity)}</small><div class="ring"><div><b>${s.attributes.current_temperature}°</b><small>Heating to ${s.attributes.temperature}°F</small></div></div>${modes ? `<div class="feat">${modes}</div>` : ""}</div>`;
       break;
     }
     case "media-control": {
@@ -107,9 +116,12 @@ function render(): void {
   const view = dash.views.find((v) => v.path === viewPath) ?? dash.views[0];
     const root = document.getElementById("view")!;
   root.replaceChildren();
-  const mobile = window.innerWidth < 870;
+  // Like Home Assistant's sections view: as many 320 px columns as fit, up to
+  // max_columns, a section's span capped to that, and dense placement.
+  const width = root.clientWidth || window.innerWidth;
+  const cols = Math.max(1, Math.min(view.max_columns ?? 4, Math.floor((width + 16) / (320 + 16))));
   for (const section of view.sections) {
-    const span = mobile ? 1 : (section.column_span ?? 1);
+    const span = Math.min(cols, section.column_span ?? 1);
     const sec = document.createElement("div");
     sec.className = "section";
     sec.style.gridColumn = `span ${span}`;
@@ -122,7 +134,8 @@ function render(): void {
     }
     root.append(sec);
   }
-  root.style.gridTemplateColumns = mobile ? "1fr" : "repeat(4, minmax(0, 1fr))";
+  root.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  root.style.gridAutoFlow = view.dense_section_placement ? "row dense" : "row";
 }
 
 // Room cards navigate with pushState + location-changed; follow them.
