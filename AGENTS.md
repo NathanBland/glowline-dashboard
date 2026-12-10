@@ -12,6 +12,8 @@ bundled into one file, `dist/glowline.js`.
   and has a visual editor.
 - `src/strategy/`: the `custom:glowline` dashboard strategy. `build.ts` is pure
   and unit-tested; `strategy.ts` registers the element.
+- `NOTICE.md`: third-party licenses for code bundled into `dist/glowline.js`
+  (Lit). Update it when a new runtime dependency lands in the bundle.
 - `test/`: vitest tests against a made-up home in `test/fake-hass.ts`.
 - `demo/`: a page that renders the strategy outside Home Assistant with a
   made-up home (`demo/home.ts`); native HA cards are simple stand-ins.
