@@ -181,7 +181,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
                           <div class="fo">
                             <i>${g.atHome ? "vs" : "@"}</i><span>${g.opp}</span>
                           </div>
-                          <div class="fs"><b>${g.win ? "W" : "L"}</b>${g.ours}–${g.theirs}</div>
+                          <div class="fs" aria-label=${g.win ? "Win" : "Loss"}>${g.ours}<i>–</i>${g.theirs}</div>
                         </div>`,
                       )}
                     </div>`
@@ -426,13 +426,13 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       }
       .form {
         margin: 2px -18px -16px;
-        padding: 10px 14px 12px;
+        padding: 10px 10px 12px 8px;
         border-top: 1px solid color-mix(in srgb, var(--primary-text-color) 7%, transparent);
         background: color-mix(in srgb, var(--primary-background-color) 30%, transparent);
         display: grid;
         grid-template-columns: auto 1fr;
         align-items: center;
-        gap: 10px;
+        gap: 6px;
         opacity: 0;
         transition: opacity 0.5s ease;
         min-height: 38px;
@@ -452,11 +452,12 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       .fr {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
+        gap: 4px;
       }
       .fg {
         position: relative;
-        padding: 6px 7px 6px 9px;
+        container-type: inline-size;
+        padding: 6px 4px 6px 7px;
         border-radius: 8px;
         background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
         overflow: hidden;
@@ -482,7 +483,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
       .fo {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
         font-size: 11px;
         font-weight: 600;
         color: color-mix(in srgb, var(--primary-text-color) 75%, transparent);
@@ -495,27 +496,42 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         color: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
         font-size: 10px;
       }
+      .fo span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .fs {
         margin-top: 3px;
         font-size: 12.5px;
-        letter-spacing: -0.2px;
+        letter-spacing: -0.3px;
+        font-weight: 650;
         overflow: hidden;
-        text-overflow: ellipsis;
-        font-weight: 600;
+        text-overflow: clip;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
-        color: color-mix(in srgb, var(--primary-text-color) 90%, transparent);
       }
-      .fs b {
-        font-weight: 800;
-        margin-right: 4px;
-        font-size: 11px;
+      .fs i {
+        font-style: normal;
+        margin: 0 1px;
+        opacity: 0.6;
       }
-      .fg.w .fs b {
-        color: var(--gl-win);
+      .fg.w .fs {
+        color: color-mix(in srgb, #7dffbc 55%, var(--primary-text-color));
       }
-      .fg.l .fs b {
-        color: var(--gl-loss);
+      .fg.l .fs {
+        color: color-mix(in srgb, #ff9b9b 55%, var(--primary-text-color));
+      }
+      @container (max-width: 58px) {
+        .fs {
+          font-size: 11.5px;
+          letter-spacing: -0.4px;
+        }
+      }
+      @container (max-width: 52px) {
+        .fo {
+          gap: 2px;
+        }
       }
     `,
   ];
