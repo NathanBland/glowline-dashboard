@@ -1,0 +1,266 @@
+# Glowline
+
+A glowing, brightness-aware Home Assistant dashboard: Lit cards with visual
+editors, plus a dashboard strategy that builds the whole thing from your areas.
+
+- **Hero:** greeting, clock, weather and a one-line summary of the house.
+- **Room tiles:** they glow in the average color of the lights that are on,
+  scaled by brightness, with badges for motion, media and open doors.
+- **Light tiles:** tap to toggle, drag to dim, hold for more info.
+- **Scene buttons:** the most recently activated scene in each group stays lit.
+- **Game cards** (TeamTracker): pregame, live score with win probability,
+  final, and a strip with the last 3 results.
+- **3D printer card** (Bambu Lab): progress ring, stage and time left.
+- **Status chips:** people, locks, garage, lights, thermostat, media, vacuum,
+  printer and network latency.
+- **Strategy** `custom:glowline`: a home view plus one sub-view per area.
+
+Glowline needs no other custom cards: no button-card, card-mod, layout-card
+or mushroom.
+
+<!-- Screenshots: docs/screenshots/{home-dark,home-light,room-dark,mobile}.png -->
+
+## Requirements
+
+- Home Assistant 2025.5 or newer.
+- A browser that supports `color-mix()` and container queries: Chrome or Edge
+  111+, Safari 16.4+ (iOS 16.4+), Firefox 113+. The Home Assistant Companion
+  apps use the system web view, so they follow the same versions.
+
+## Install
+
+### HACS (custom repository)
+
+1. In HACS, open the menu (⋮) → **Custom repositories**.
+2. Add `https://github.com/NathanBland/glowline` with the type **Dashboard**.
+3. Find **Glowline** in HACS, then download it.
+4. Reload the browser (on the Companion app, clear the frontend cache under
+   **Settings → Companion app → Debugging**).
+
+HACS adds the resource `/hacsfiles/glowline/glowline.js` for you.
+
+> HACS can only download from repositories it can see. While this repository
+> is private, use the manual install.
+
+### Manual
+
+1. Download `dist/glowline.js` and copy it to `/config/www/glowline/glowline.js`.
+2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**, enter the
+   URL `/local/glowline/glowline.js?v=0.1.0` and choose **JavaScript module**.
+   Change `?v=` whenever you update the file, so browsers fetch the new one.
+3. Reload the browser.
+
+### Theme
+
+The Glowline theme lives in its own repository, `NathanBland/glowline-theme`,
+because HACS installs a theme and a card from separate repositories.
+
+- **HACS:** add `https://github.com/NathanBland/glowline-theme` as a custom
+  repository with the type **Theme**, then download it.
+- **Manual:** copy `themes/glowline.yaml` to `/config/themes/`, and make sure
+  your `configuration.yaml` loads themes:
+
+  ```yaml
+  frontend:
+    themes: !include_dir_merge_named themes
+  ```
+
+Then run **Developer tools → Actions → `frontend.reload_themes`** and pick
+**Glowline** under your profile. Leave the profile's **Mode** on **Auto** to
+follow your device's light or dark setting. The cards work with any theme;
+they take their colors from it.
+
+## Create the dashboard
+
+1. **Settings → Dashboards → Add dashboard → New dashboard from scratch.**
+   Give it a name and URL, for example "Home" and `/glowline-home`.
+2. Open it, then **⋮ → Edit dashboard → ⋮ → Raw configuration editor**, and
+   replace everything with:
+
+   ```yaml
+   strategy:
+     type: custom:glowline
+   ```
+
+3. Save. Glowline builds a home view and one sub-view per area, and rebuilds
+   them as you add areas and devices.
+
+Every option is optional:
+
+```yaml
+strategy:
+  type: custom:glowline
+  areas: [living_room, kitchen, den]   # order; default: all, by floor then name
+  hidden_areas: [garage_attic]
+  favorites:                           # scenes, lights or anything else
+    - scene.movie_night
+    - light.reading_lamp
+  teams: [sensor.peaks, sensor.otters] # default: every TeamTracker sensor
+  game_day: true
+  weather_entity: weather.forecast_home
+  latency_entities: [sensor.internet_ping]
+  hidden_entities: [light.closet]
+```
+
+Entities appear in a room when they, or their device, are assigned to that
+area. Hidden entities and diagnostic or configuration entities are left out.
+
+To change a view by hand, use **⋮ → Take control**. That copies the generated
+cards into a normal dashboard you can edit, and stops the automatic updates.
+
+## Cards
+
+Every card has a visual editor; add them from **Add card → Custom: Glowline …**.
+YAML examples:
+
+```yaml
+type: custom:glowline-hero-card
+weather_entity: weather.forecast_home
+```
+
+```yaml
+type: custom:glowline-room-card
+area: den
+navigation_path: den        # tap opens this view
+variant: tile               # or banner
+confirm_hold: true          # hold turns the room's lights off, after a confirm
+```
+
+```yaml
+type: custom:glowline-light-card
+entity: light.den_lamp
+```
+
+```yaml
+type: custom:glowline-scene-card
+entity: scene.den_movie
+group: [scene.den_movie, scene.den_bright]  # default: the scenes in the same area
+accent: "125,180,255"
+```
+
+```yaml
+type: custom:glowline-game-card
+entity: sensor.peaks
+colors: "#1d428a, #fdb927"   # default: the team's colors from TeamTracker
+last3: true
+last3_entity: input_text.peaks_last_3       # optional, see below
+jellyfin_entity: sensor.jellyfin_next_channel_peaks   # optional, see below
+```
+
+```yaml
+type: custom:glowline-printer-card
+progress_entity: sensor.workshop_printer_print_progress
+```
+
+```yaml
+type: custom:glowline-chips-card    # no chips: automatic
+chips:
+  - type: people
+  - type: lock
+  - type: climate
+    entity: climate.hallway
+  - type: latency
+    entity: sensor.internet_ping
+  - type: entity
+    entity: sensor.outdoor_temperature
+```
+
+```yaml
+type: custom:glowline-grid-card     # auto-fill grid of any cards
+min_width: 160
+cards:
+  - type: custom:glowline-room-card
+    area: den
+  - type: custom:glowline-room-card
+    area: kitchen
+```
+
+## TeamTracker setup
+
+The game cards read [TeamTracker](https://github.com/vasqued2/ha-teamtracker)
+sensors.
+
+1. Install TeamTracker from HACS, then restart Home Assistant.
+2. **Settings → Devices & services → Add integration → Team Tracker.** Pick
+   the league and enter the team's abbreviation, for example `NHL` and `PKS`.
+   Repeat for each team; each team gets one sensor, such as `sensor.peaks`.
+3. Glowline finds every TeamTracker sensor by itself. To choose and order
+   them, list them under `teams:` in the strategy.
+
+## Last 3 results (optional)
+
+By default the game card fetches the team's schedule from ESPN in the browser
+and caches it, so the last 3 results need no setup. It refreshes when the
+team's next game is set (the sensor goes to `PRE`) and otherwise every 12
+hours.
+
+If you'd rather have Home Assistant fetch the results, so every screen shows
+the same thing, use the blueprint:
+
+1. Add this to `configuration.yaml`, then **fully restart** Home Assistant (a
+   YAML reload isn't enough the first time a `rest_command` is added):
+
+   ```yaml
+   rest_command:
+     glowline_espn_schedule:
+       url: "https://site.api.espn.com/apis/site/v2/sports/{{ path }}/teams/{{ team }}/schedule"
+       method: GET
+       timeout: 20
+   ```
+
+2. Create a text helper for each team: **Settings → Devices & services →
+   Helpers → Create helper → Text**, for example `input_text.peaks_last_3`,
+   with **Maximum length** 255.
+3. Copy [`blueprints/automation/glowline/last3.yaml`](blueprints/automation/glowline/last3.yaml)
+   to `/config/blueprints/automation/glowline/last3.yaml`, then run
+   **Developer tools → YAML → Automations** reload (or restart).
+4. **Settings → Automations → Blueprints → Glowline — last 3 results →
+   Create automation.** Pick the team sensor and its helper. Run it once to
+   fill the helper.
+5. Set `last3_entity: input_text.peaks_last_3` on the game card.
+
+The helper holds the results oldest first, as
+`W,4,1,vs,ABC,1/7|L,2,3,@,XYZ,1/9|...`: result, our score, their score, `vs`
+(home) or `@` (away), the opponent's abbreviation and the date.
+
+## Jellyfin channel (optional)
+
+If you watch games through Jellyfin Live TV, the game card can show which
+channel carries the next game, in a purple pill. It looks for
+`sensor.jellyfin_next_channel_<team sensor's object id>`, for example
+`sensor.jellyfin_next_channel_peaks` for `sensor.peaks`, or the sensor you
+set with `jellyfin_entity`.
+
+- The sensor's **state** is the channel name to show, as-is.
+- Optional attributes: `channel_number`, `channel_name_raw` (shown on hover)
+  and `program_name`.
+
+Any integration or template sensor that provides that works. A template
+example:
+
+```yaml
+template:
+  - sensor:
+      - name: Jellyfin next channel peaks
+        unique_id: jellyfin_next_channel_peaks
+        state: "Summit Sports"
+        attributes:
+          channel_number: "702"
+          program_name: "Hockey: Peaks at Otters"
+```
+
+## Development
+
+```bash
+npm ci
+npm run watch    # rebuilds dist/glowline.js on save
+npm run check    # eslint, tsc, vitest and the sanitize lint
+```
+
+See [AGENTS.md](AGENTS.md) for the layout and the rules on made-up values,
+and [docs/test-plan.md](docs/test-plan.md) for the manual checks before a
+release.
+
+## License
+
+[MIT](LICENSE)

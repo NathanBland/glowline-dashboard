@@ -1,0 +1,82 @@
+blueprint:
+  name: Glowline — last 3 results
+  description: >-
+    Fills an input_text helper with a team's last three results, for the
+    Glowline game card's `last3_entity` option. Needs the
+    `glowline_espn_schedule` rest_command (see the Glowline README) and an
+    input_text helper with a maximum length of 255.
+  domain: automation
+  input:
+    team_sensor:
+      name: Team sensor
+      description: The TeamTracker sensor for the team.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: teamtracker
+    last3_helper:
+      name: Last 3 helper
+      description: An input_text with a maximum length of 255.
+      selector:
+        entity:
+          filter:
+            - domain: input_text
+
+mode: queued
+
+triggers:
+  - trigger: state
+    entity_id: !input team_sensor
+    to: "PRE"
+  - trigger: time
+    at: "04:00:00"
+  - trigger: homeassistant
+    event: start
+
+variables:
+  team_sensor: !input team_sensor
+  abbr: "{{ state_attr(team_sensor, 'team_abbr') | string | upper }}"
+  league: "{{ state_attr(team_sensor, 'league') | string | upper }}"
+  sport: "{{ state_attr(team_sensor, 'sport') | string | lower }}"
+  path: >-
+    {% set map = {'NCAAF': 'college-football', 'NCAAM': 'mens-college-basketball',
+       'NCAAW': 'womens-college-basketball', 'NCAAVB': 'college-volleyball'} %}
+    {{ sport }}/{{ map.get(league, league | lower) }}
+
+conditions:
+  - condition: template
+    value_template: "{{ abbr not in ['', 'NONE'] and sport not in ['', 'none'] }}"
+
+actions:
+  - action: rest_command.glowline_espn_schedule
+    data:
+      path: "{{ path }}"
+      team: "{{ abbr | lower }}"
+    response_variable: schedule
+  - condition: template
+    value_template: "{{ schedule.status == 200 and schedule.content is mapping }}"
+  - action: input_text.set_value
+    target:
+      entity_id: !input last3_helper
+    data:
+      value: >-
+        {% set events = schedule.content.events | default([]) %}
+        {% set done = events
+           | selectattr('competitions.0.status.type.completed', 'eq', true)
+           | sort(attribute='date') | list %}
+        {% set ns = namespace(out=[]) %}
+        {% for ev in done[-3:] %}
+          {% set c = ev.competitions[0] %}
+          {% set us = c.competitors | selectattr('team.abbreviation', 'eq', abbr) | first %}
+          {% set them = c.competitors | rejectattr('team.abbreviation', 'eq', abbr) | first %}
+          {% if us and them %}
+            {% set ours = us.score.displayValue if us.score is mapping else us.score %}
+            {% set theirs = them.score.displayValue if them.score is mapping else them.score %}
+            {% set result = 'W' if us.winner else ('T' if ours == theirs else 'L') %}
+            {% set where = 'vs' if us.homeAway == 'home' else '@' %}
+            {% set day = (as_datetime(c.date) | as_local).strftime('%-m/%-d') %}
+            {% set ns.out = ns.out + [[result, ours, theirs, where, them.team.abbreviation, day] | join(',')] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.out | join('|') }}

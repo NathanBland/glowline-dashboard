@@ -1,0 +1,7 @@
+# gitleaks (secret scan in CI). Default rules; the bundle is generated from src/.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated bundle and lockfile"
+paths = ['''dist/glowline\.js''', '''package-lock\.json''']
