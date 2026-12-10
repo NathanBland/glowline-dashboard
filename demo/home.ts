@@ -34,7 +34,7 @@ const defs: Def[] = [
   { id: "light.living_shelf", state: "on", area: "living_room", attrs: { friendly_name: "Shelf Strip", brightness: 110, rgb_color: [60, 200, 255], supported_color_modes: ["rgb"] } },
   { id: "light.living_ceiling", state: "off", area: "living_room", attrs: { friendly_name: "Ceiling", supported_color_modes: ["brightness"] } },
   { id: "sensor.living_temperature", state: "71.6", area: "living_room", attrs: { device_class: "temperature", unit_of_measurement: "°F", friendly_name: "Living Room Temperature" } },
-  { id: "media_player.living_tv", state: "playing", area: "living_room", attrs: { friendly_name: "Living Room TV", media_title: "Ocean Frontiers", media_artist: "Nature Hour", app_name: "Media" } },
+  { id: "media_player.living_tv", state: "playing", area: "living_room", attrs: { friendly_name: "Living Room TV", media_title: "Ocean Frontiers", media_artist: "Nature Hour", app_name: "Media", supported_features: 16445, volume_level: 0.35, device_class: "tv" } },
   { id: "scene.living_movie", state: iso(25), area: "living_room", attrs: { friendly_name: "Movie Night" } },
   { id: "scene.living_bright", state: iso(500), area: "living_room", attrs: { friendly_name: "Bright" } },
   { id: "scene.living_evening", state: iso(900), area: "living_room", attrs: { friendly_name: "Evening" } },

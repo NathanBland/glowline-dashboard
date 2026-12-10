@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
-import { areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, sceneActive, temperatureOf } from "../src/shared/model";
+import { areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive, temperatureOf } from "../src/shared/model";
 import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
 
@@ -92,12 +92,31 @@ describe("picking for a real home", () => {
     hass.states["climate.den_heater"] = ent("climate.den_heater", "off", {});
     expect(primaryClimate(hass, ["climate.den_heater", "climate.attic"])).toBe("climate.attic");
   });
-  it("shows players in a room and drops unavailable ones", () => {
+  it("ranks players and drops phones, groups' members, repeats and unavailable ones", () => {
     const hass = fakeHass();
-    hass.states["media_player.phone"] = ent("media_player.phone", "playing");
-    hass.states["media_player.old_tv"] = ent("media_player.old_tv", "unavailable");
-    hass.entities["media_player.old_tv"] = { entity_id: "media_player.old_tv", area_id: "den" };
-    expect(roomPlayers(hass, ["media_player.phone", "media_player.old_tv", "media_player.den_tv"])).toEqual(["media_player.den_tv"]);
+    const add = (id: string, state: string, attrs: Record<string, any> = {}, area?: string) => {
+      hass.states[id] = ent(id, state, attrs);
+      hass.entities[id] = { entity_id: id, ...(area ? { area_id: area } : {}) };
+    };
+    add("media_player.phone", "playing", { friendly_name: "Sample+Phone+7" });
+    add("media_player.old_tv", "unavailable", {}, "den");
+    add("media_player.d5369777_mass", "idle", { friendly_name: "d5369777-music-assistant-sample" });
+    add("media_player.den_speakers", "off", { friendly_name: "Den speakers", group_members: ["media_player.den_left", "media_player.den_right"] }, "den");
+    add("media_player.den_left", "off", { friendly_name: "Den left" }, "den");
+    add("media_player.den_right", "off", { friendly_name: "Den right" }, "den");
+    add("media_player.den_tv_cast", "off", { friendly_name: "Den TV - cast" }, "den");
+    hass.states["media_player.den_tv"].attributes.friendly_name = "Den TV";
+    const ids = Object.keys(hass.states).filter((id) => id.startsWith("media_player."));
+    expect(roomPlayers(hass, ids)).toEqual(["media_player.den_tv", "media_player.den_speakers"]);
+  });
+  it("shortens names like the tile card", () => {
+    const hass = fakeHass();
+    hass.states["vacuum.den_robot"] = ent("vacuum.den_robot", "docked", { friendly_name: "den robot - X20 Plus den robot - X20 Plus" });
+    hass.entities["vacuum.den_robot"] = { entity_id: "vacuum.den_robot", device_id: "dev_robot" };
+    hass.devices.dev_robot = { id: "dev_robot", name: "den robot - X20 Plus" };
+    expect(shortName(hass, "vacuum.den_robot")).toBe("Den robot");
+    hass.states["scene.den_cozy"] = ent("scene.den_cozy", "", { friendly_name: "Den - Cozy" });
+    expect(shortName(hass, "scene.den_cozy", "den")).toBe("Cozy");
   });
   it("guesses a room icon from the name", () => {
     const hass = fakeHass();
@@ -125,5 +144,41 @@ describe("onDeviceOf", () => {
     hass.entities["camera.den_robot_map"] = { entity_id: "camera.den_robot_map", device_id: "dev_robot" };
     const found = onDeviceOf(hass, ["camera.den_robot_map", "light.den_lamp"], (id) => id.startsWith("vacuum."));
     expect([...found]).toEqual(["camera.den_robot_map"]);
+  });
+});
+
+describe("room-level picks", () => {
+  it("keeps room temperatures and drops CPU, printer and wrong-unit sensors", () => {
+    const hass = fakeHass();
+    hass.states["sensor.den_cpu_temperature"] = ent("sensor.den_cpu_temperature", "52", { device_class: "temperature", unit_of_measurement: "°F", friendly_name: "Den CPU temperature" });
+    hass.states["sensor.den_probe"] = ent("sensor.den_probe", "23", { device_class: "temperature", unit_of_measurement: "°C" });
+    expect(roomTemperatures(hass, Object.keys(hass.states))).toEqual(["sensor.den_temperature"]);
+  });
+  it("guesses scene icons from names", () => {
+    expect(sceneIcon("Night red")).toBe("mdi:weather-night");
+    expect(sceneIcon("Off")).toBe("mdi:power");
+    expect(sceneIcon("Very dim")).toBe("mdi:brightness-4");
+    expect(sceneIcon("Sample")).toBeUndefined();
+  });
+  it("shows a light group instead of its members", () => {
+    const hass = fakeHass();
+    hass.states["light.den_all"] = ent("light.den_all", "on", { entity_id: ["light.den_lamp", "light.den_strip"] });
+    expect(withoutGroupMembers(hass, ["light.den_all", "light.den_lamp", "light.den_strip", "light.attic_bulb"])).toEqual(["light.den_all", "light.attic_bulb"]);
+  });
+});
+
+describe("player modes", () => {
+  it("lets a room's main group stand in, and picks one per room on Home", () => {
+    const hass = fakeHass();
+    const add = (id: string, state: string, attrs: Record<string, any>, area: string) => {
+      hass.states[id] = ent(id, state, attrs);
+      hass.entities[id] = { entity_id: id, area_id: area };
+    };
+    add("media_player.all_attic_speakers", "off", { friendly_name: "All Attic Speakers", group_members: ["media_player.attic_a"] }, "attic");
+    add("media_player.attic_pair", "off", { friendly_name: "Attic pair", group_members: ["media_player.attic_b"] }, "attic");
+    add("media_player.attic_clock", "off", { friendly_name: "Attic clock" }, "attic");
+    const ids = ["media_player.attic_pair", "media_player.attic_clock", "media_player.all_attic_speakers"];
+    expect(roomPlayers(hass, ids, "room")).toEqual(["media_player.all_attic_speakers"]);
+    expect(roomPlayers(hass, [...ids, "media_player.den_tv"], "home")).toEqual(["media_player.den_tv", "media_player.all_attic_speakers"]);
   });
 });

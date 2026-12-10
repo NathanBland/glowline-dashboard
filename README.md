@@ -130,11 +130,18 @@ strategy:
   game_day: true
   weather_entity: weather.forecast_home
   latency_entities: [sensor.internet_ping]
+  media_players: [media_player.den_tv, media_player.all_speakers]  # default: picked for you
   hidden_entities: [light.closet]
 ```
 
 Entities appear in a room when they, or their device, are assigned to that
-area. Hidden entities and diagnostic or configuration entities are left out.
+area. Hidden entities and diagnostic or configuration entities are left out,
+as are unavailable ones and areas with nothing to show.
+
+Without `media_players`, Now playing shows the best player in each room:
+anything playing, then TVs, speaker groups and speakers. Browser sessions,
+phones and players named like ids are skipped, and a speaker group stands in
+for its members. Assigning your players to areas makes the pick better.
 
 To change a view by hand, use **⋮ → Take control**. That copies the generated
 cards into a normal dashboard you can edit, and stops the automatic updates.
@@ -181,6 +188,12 @@ jellyfin_entity: sensor.jellyfin_next_channel_peaks   # optional, see below
 ```yaml
 type: custom:glowline-printer-card
 progress_entity: sensor.workshop_printer_print_progress
+```
+
+```yaml
+type: custom:glowline-media-card    # compact player: art, what's playing, transport, volume
+entity: media_player.den_tv
+volume: true
 ```
 
 ```yaml

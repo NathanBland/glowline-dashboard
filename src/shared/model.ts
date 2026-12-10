@@ -45,9 +45,11 @@ export function roomEntities(hass: HomeAssistant, areaId: string | undefined, o:
   const sensorOf = (cls: string) =>
     of("sensor").find((id) => deviceClass(hass.states[id]) === cls && numeric(hass.states[id]) !== undefined);
   const climate = of("climate")[0];
+  const printer = printerDeviceEntities(hass);
+  const live = (id: string) => !["unavailable", "unknown"].includes(hass.states[id]?.state) && !printer.has(id);
   return {
-    lights: o.lights ?? of("light"),
-    temperature: o.temperature_entity ?? sensorOf("temperature") ?? climate,
+    lights: o.lights ?? withoutGroupMembers(hass, of("light").filter(live)),
+    temperature: o.temperature_entity ?? roomTemperatures(hass, of("sensor"))[0] ?? climate,
     humidity: o.humidity_entity ?? sensorOf("humidity"),
     occupancy:
       o.occupancy ?? of("binary_sensor").filter((id) => OCCUPANCY_CLASSES.includes(deviceClass(hass.states[id]) ?? "")),
@@ -168,6 +170,15 @@ export function byDomain(hass: HomeAssistant, d: string, hidden: string[] = []):
 export const garageDoors = (hass: HomeAssistant, hidden: string[] = []): string[] =>
   byDomain(hass, "cover", hidden).filter((id) => ["garage", "gate"].includes(deviceClass(hass.states[id]) ?? ""));
 
+/** Door locks: every lock except a garage opener's remote lockout, which shares the door's device. */
+export function doorLocks(hass: HomeAssistant, hidden: string[] = []): string[] {
+  const locks = byDomain(hass, "lock", hidden);
+  const garages = garageDoors(hass, hidden);
+  const dev = (id: string) => hass.entities?.[id]?.device_id;
+  const garageDevices = new Set(garages.map(dev).filter(Boolean));
+  return locks.filter((id) => !garageDevices.has(dev(id)));
+}
+
 export const OPEN_STATES = ["unlocked", "open", "opening", "on", "jammed", "unlocking"];
 
 /**
@@ -183,15 +194,105 @@ export function primaryClimate(hass: HomeAssistant, ids: string[]): string | und
   return [...ids].sort((a, b) => score(b) - score(a))[0];
 }
 
+const ID_LIKE = /^[0-9a-f]{6,}[-_]|[0-9a-f]{8}-[0-9a-f]{4}|music[-_ ]assistant|\+/i;
+
+/** Players in a speaker group the list already has, by entity id. */
+function groupMembers(hass: HomeAssistant, ids: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const id of ids) for (const m of (hass.states[id]?.attributes.group_members as string[] | undefined) ?? []) if (m !== id) out.add(m);
+  return out;
+}
+
 /**
- * Media players worth showing: available ones in an area (when any are),
- * playing or paused first. Phones and browser sessions usually have no area.
+ * Media players worth showing, best first: playing or paused, then TVs, speaker
+ * groups ("All ..." first) and speakers, players in a room. Browser sessions,
+ * phones and players named like ids are left out, as are members of a group the
+ * list has and the same device seen through a second integration.
+ *
+ * mode "room": a room's main speaker group stands in for its other players,
+ * unless they are playing. mode "home": the best player of each room.
  */
-export function roomPlayers(hass: HomeAssistant, ids: string[]): string[] {
-  const live = ids.filter((id) => domain(id) === "media_player" && !["unavailable", "unknown"].includes(hass.states[id]?.state));
-  const placed = live.filter((id) => entityArea(hass, id));
-  const rank = (id: string) => (["playing", "paused"].includes(hass.states[id].state) ? 0 : hass.states[id].state === "off" ? 2 : 1);
-  return (placed.length ? placed : live).sort((a, b) => rank(a) - rank(b));
+export function roomPlayers(hass: HomeAssistant, ids: string[], mode: "all" | "room" | "home" = "all"): string[] {
+  const live = ids.filter((id) => {
+    const s = hass.states[id];
+    if (domain(id) !== "media_player" || !s || ["unavailable", "unknown"].includes(s.state)) return false;
+    const platform = hass.entities?.[id]?.platform ?? "";
+    return !["browser_mod", "browser"].includes(platform) && !ID_LIKE.test(s.attributes.friendly_name ?? id.split(".")[1]);
+  });
+  const device = (id: string) => {
+    const e = hass.entities?.[id];
+    return e?.device_id ? hass.devices?.[e.device_id] : undefined;
+  };
+  const isGroup = (id: string) =>
+    !!(hass.states[id].attributes.group_members as string[] | undefined)?.length || /group/i.test(device(id)?.model ?? "");
+  const score = (id: string) => {
+    const s = hass.states[id];
+    const a = s.attributes;
+    const text = `${a.friendly_name ?? ""} ${device(id)?.model ?? ""}`;
+    let n = 0;
+    if (["playing", "paused"].includes(s.state)) n += 8;
+    if (a.device_class === "tv" || /\btv\b|television/i.test(text)) n += 5;
+    else if (isGroup(id)) n += /^all\b/i.test(a.friendly_name ?? "") ? 5 : 4;
+    else if (["speaker", "receiver"].includes(a.device_class ?? "") || /speaker|sonos|soundbar|homepod|echo|audio/i.test(text)) n += 2;
+    if (entityArea(hass, id)) n += 1;
+    if (device(id) && !device(id)?.manufacturer) n -= 3;
+    if (s.state === "off") n -= 1;
+    return n;
+  };
+  const members = groupMembers(hass, live);
+  let ranked = live.filter((id) => !members.has(id)).sort((a, b) => score(b) - score(a));
+  // One card per device: "Living Room TV - cast" and "Living Room TV" are the same TV.
+  const key = (id: string) =>
+    (hass.states[id].attributes.friendly_name ?? id).toLowerCase().replace(/\s+-\s+.*$|\s*\(.*\)$/, "").replace(/\s+(streamer|cast)$/, "").trim();
+  const seen = new Set<string>();
+  ranked = ranked.filter((id) => {
+    const k = key(id);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (mode === "room") {
+    const group = ranked.find(isGroup);
+    if (group) return ranked.filter((id) => id === group || ["playing", "paused"].includes(hass.states[id].state));
+  }
+  if (mode === "home") {
+    const placed = ranked.filter((id) => entityArea(hass, id));
+    if (placed.length) {
+      const areas = new Set<string>();
+      ranked = placed.filter((id) => {
+        const a = entityArea(hass, id)!;
+        if (areas.has(a) && !["playing", "paused"].includes(hass.states[id].state)) return false;
+        areas.add(a);
+        return true;
+      });
+    }
+  }
+  return ranked;
+}
+
+/**
+ * A short label: the entity name without its device or room prefix, the way
+ * Home Assistant's tile card does it. "kitchen robot - L10s Ultra" → "Kitchen robot".
+ */
+export function shortName(hass: HomeAssistant, id: string, areaId?: string): string {
+  const s = hass.states[id];
+  const e = hass.entities?.[id];
+  const dev = e?.device_id ? hass.devices?.[e.device_id] : undefined;
+  const devName = (dev?.name_by_user ?? dev?.name ?? "").trim();
+  let name = (s?.attributes.friendly_name ?? id.split(".")[1].replace(/_/g, " ")).replace(/\s+/g, " ").trim();
+  if (devName && name.toLowerCase().startsWith(devName.toLowerCase())) {
+    const rest = name.slice(devName.length).trim();
+    // "Floor Right Light" → "Light" says less than the device name.
+    name = rest && !/^(light|lamp|bulb|switch|plug|outlet|fan|speaker|media player)$/i.test(rest) ? rest : devName;
+  }
+  // "kitchen robot - L10s Ultra": drop a trailing model after " - ".
+  name = name.replace(/\s+-\s+[\w ]*\d[\w ]*$/, "").replace(/\s+-\s+(cast|airplay|dlna)$/i, "");
+  const area = areaId ? hass.areas?.[areaId]?.name : undefined;
+  if (area && name.toLowerCase().startsWith(area.toLowerCase())) {
+    const rest = name.slice(area.length).replace(/^\s*[-:–]?\s*/, "");
+    if (rest) name = rest;
+  }
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 const AREA_ICONS: [RegExp, string][] = [
@@ -238,4 +339,55 @@ export function onDeviceOf(hass: HomeAssistant, ids: string[], on: (id: string) 
   const dev = (id: string) => hass.entities?.[id]?.device_id;
   const devices = new Set(Object.keys(hass.states).filter(on).map(dev).filter(Boolean));
   return new Set(ids.filter((id) => devices.has(dev(id))));
+}
+
+const SCENE_ICONS: [RegExp, string][] = [
+  [/\boff\b/i, "mdi:power"],
+  [/night|sleep|bedtime/i, "mdi:weather-night"],
+  [/very dim/i, "mdi:brightness-4"],
+  [/dim|low/i, "mdi:brightness-6"],
+  [/cozy|warm|relax|chill/i, "mdi:fireplace"],
+  [/all on|bright|full|default/i, "mdi:brightness-7"],
+  [/movie|tv|cinema|film/i, "mdi:movie-open-outline"],
+  [/read|focus|work/i, "mdi:book-open-variant"],
+  [/morning|wake|sunrise/i, "mdi:weather-sunset-up"],
+  [/party|disco|color/i, "mdi:party-popper"],
+  [/dinner|dining|meal/i, "mdi:silverware-fork-knife"],
+  [/red/i, "mdi:lightbulb-night-outline"],
+];
+
+/** An icon for a scene guessed from its name ("Night red" → weather-night). */
+export function sceneIcon(name: string): string | undefined {
+  return SCENE_ICONS.find(([re]) => re.test(name))?.[1];
+}
+
+const NOT_ROOM_TEMP = /cpu|processor|chamber|nozzle|\bbed\b|battery|core|gpu|water|heatsink|board|soc\b|chip/i;
+
+/**
+ * Temperature sensors that read the room: in the home's unit, a plausible
+ * indoor or outdoor range, and not a CPU, printer bed or battery.
+ */
+export function roomTemperatures(hass: HomeAssistant, ids: string[]): string[] {
+  const unit = hass.config?.unit_system?.temperature ?? "°F";
+  const [lo, hi] = unit === "°C" ? [-30, 45] : [-20, 115];
+  const printer = printerDeviceEntities(hass);
+  return ids.filter((id) => {
+    const s = hass.states[id];
+    if (domain(id) !== "sensor" || deviceClass(s) !== "temperature" || printer.has(id)) return false;
+    const v = numeric(s);
+    if (v === undefined || v < lo || v > hi) return false;
+    const u = s.attributes.unit_of_measurement;
+    if (u && u !== unit) return false;
+    return !NOT_ROOM_TEMP.test(`${s.attributes.friendly_name ?? ""} ${id}`);
+  });
+}
+
+/** Light groups stand in for their members: count and show the group only. */
+export function withoutGroupMembers(hass: HomeAssistant, lights: string[]): string[] {
+  const members = new Set<string>();
+  for (const id of lights) {
+    const m = hass.states[id]?.attributes.entity_id;
+    if (Array.isArray(m)) for (const x of m) if (x !== id) members.add(x);
+  }
+  return lights.filter((id) => !members.has(id));
 }

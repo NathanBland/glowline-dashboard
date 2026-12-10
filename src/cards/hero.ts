@@ -3,7 +3,7 @@ import { tokens } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { formatTime, moreInfo, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { garageDoors, greeting, heroHue, lightsOn, temperatureOf, weatherIcon, byDomain } from "../shared/model";
+import { doorLocks, garageDoors, greeting, heroHue, lightsOn, roomPlayers, temperatureOf, weatherIcon, byDomain } from "../shared/model";
 
 export interface HeroConfig extends LovelaceCardConfig {
   name?: string;
@@ -87,7 +87,7 @@ export class GlowlineHeroCard extends GlowlineCard<HeroConfig> {
       : undefined;
 
     const lights = lightsOn(hass, hidden).length;
-    const locks = c.locks ?? byDomain(hass, "lock", hidden);
+    const locks = c.locks ?? doorLocks(hass, hidden);
     const unlocked = locks.filter((id) => hass.states[id] && hass.states[id].state !== "locked").length;
     const garage = (c.garage_doors ?? garageDoors(hass, hidden)).filter(
       (id) => hass.states[id] && hass.states[id].state !== "closed",
@@ -97,7 +97,7 @@ export class GlowlineHeroCard extends GlowlineCard<HeroConfig> {
       byDomain(hass, "climate", hidden).filter((id) => temperatureOf(hass.states[id]) !== undefined);
     const temps = tempIds.map((id) => temperatureOf(hass.states[id])).filter((x): x is number => x !== undefined);
     const avg = temps.length ? Math.round(temps.reduce((a, b) => a + b, 0) / temps.length) : undefined;
-    const media = c.media_players ?? byDomain(hass, "media_player", hidden);
+    const media = c.media_players ?? roomPlayers(hass, byDomain(hass, "media_player", hidden));
     const playing = media.map((id) => hass.states[id]).find((s) => s?.state === "playing");
 
     const bits = [

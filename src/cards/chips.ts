@@ -12,7 +12,7 @@ import {
   type HomeAssistant,
   type LovelaceCardConfig,
 } from "../shared/ha";
-import { areaIcon, byDomain, garageDoors, lightsOn, primaryClimate, roomPlayers, temperatureOf } from "../shared/model";
+import { areaIcon, byDomain, doorLocks, shortName, garageDoors, lightsOn, primaryClimate, roomPlayers, temperatureOf } from "../shared/model";
 
 export type ChipType =
   | "people"
@@ -83,7 +83,7 @@ export function buildChips(
         break;
       }
       case "lock": {
-        const locks = ids("lock", () => byDomain(hass, "lock", hidden));
+        const locks = ids("lock", () => doorLocks(hass, hidden));
         if (!locks.length) break;
         const open_ = locks.filter((id) => st(id) && st(id).state !== "locked");
         out.push({
@@ -152,7 +152,7 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (playing.length ? "mdi:play-circle" : "mdi:television-play"),
-          text: c.name ?? (s.attributes.media_title ?? s.attributes.app_name ?? `${friendlyName(hass, id)} on`),
+          text: c.name ?? (s.attributes.media_title ?? s.attributes.app_name ?? `${shortName(hass, id)} on`),
           color: "var(--gl-purple)",
           tap: () => open(id),
         });

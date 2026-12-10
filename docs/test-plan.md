@@ -53,6 +53,8 @@ browser (≥ 1280px wide) and on a phone (Companion app or Safari/Chrome,
       exists; long names end in an ellipsis.
 - [ ] **Printer:** the ring follows progress; stage and time left show while
       printing; idle shows the last file.
+- [ ] **Media:** play/pause, next and the volume slider act on the player;
+  an idle player shows no bright slab, and an off one shows a power button.
 - [ ] **Graph:** lines fill from the recorder within a few seconds and match
       the native history for the same hours; the humidity line on a room
       view uses its own scale; the weather's Outside line appears when

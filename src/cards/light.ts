@@ -184,6 +184,15 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         background: var(--primary-text-color);
         box-shadow: -100vw 0 0 100vw var(--fill);
       }
+      /* Off: an empty bar, with no handle sliver at the left. */
+      :not(.on) > .slider::-webkit-slider-thumb {
+        background: transparent;
+        box-shadow: none;
+      }
+      :not(.on) > .slider::-moz-range-thumb {
+        background: transparent;
+        box-shadow: none;
+      }
       .slider:focus-visible {
         outline: 2px solid var(--gl-primary);
         outline-offset: 2px;

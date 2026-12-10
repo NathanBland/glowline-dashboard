@@ -7,9 +7,9 @@ const types = (cards: any[]): string[] => cards.flatMap((c) => [c.type, ...(c.ca
 
 describe("strategy", () => {
   it("orders areas by floor level, then name; unassigned last", () => {
-    expect(orderedAreas(fakeHass(), cfg)).toEqual(["den", "attic", "porch"]);
+    expect(orderedAreas(fakeHass(), cfg)).toEqual(["den", "attic"]);
     expect(orderedAreas(fakeHass(), { ...cfg, areas: ["attic", "nope"] })).toEqual(["attic"]);
-    expect(orderedAreas(fakeHass(), { ...cfg, hidden_areas: ["porch"] })).toEqual(["den", "attic"]);
+    expect(orderedAreas(fakeHass(), { ...cfg, hidden_areas: ["attic"] })).toEqual(["den"]);
   });
 
   it("finds TeamTracker sensors", () => {
@@ -19,7 +19,7 @@ describe("strategy", () => {
 
   it("builds a home view and one sub-view per area", () => {
     const d = buildDashboard(fakeHass(), cfg);
-    expect(d.views.map((v) => v.path)).toEqual(["home", "den", "attic", "porch"]);
+    expect(d.views.map((v) => v.path)).toEqual(["home", "den", "attic"]);
     expect(d.views.slice(1).every((v) => v.subview)).toBe(true);
   });
 
@@ -32,7 +32,7 @@ describe("strategy", () => {
       "custom:glowline-room-card",
       "custom:glowline-game-card",
       "thermostat",
-      "media-control",
+      "custom:glowline-media-card",
     ])
       expect(all).toContain(t);
     expect(v.type).toBe("sections");
@@ -74,7 +74,7 @@ describe("strategy", () => {
   it("area view has the switcher, banner, scenes and lights", () => {
     const v = buildAreaView(fakeHass(), cfg, "den");
     const cards = v.sections.flatMap((s) => s.cards);
-    expect(cards[0].chips.map((c: any) => c.area ?? c.name)).toEqual(["Home", "den", "attic", "porch"]);
+    expect(cards[0].chips.map((c: any) => c.area ?? c.name)).toEqual(["Home", "den", "attic"]);
     expect(cards[0].chips[0]).toMatchObject({ type: "area", path: "home" });
     expect(cards[1]).toMatchObject({ type: "custom:glowline-room-card", area: "den", variant: "banner" });
     const all = types(cards);
@@ -104,5 +104,16 @@ describe("game dedupe", () => {
     hass.states["sensor.otters"] = ent("sensor.otters", "PRE", { ...game, team_abbr: "OTR", opponent_abbr: "SPK" });
     hass.states["sensor.peaks"] = ent("sensor.peaks", "PRE", { ...game, team_abbr: "SPK", opponent_abbr: "OTR" });
     expect(uniqueGames(hass, ["sensor.otters", "sensor.peaks"])).toEqual(["sensor.otters"]);
+  });
+});
+
+describe("game dedupe keeps last 3", () => {
+  it("prefers the sensor whose last-3 helper exists", () => {
+    const hass = fakeHass();
+    const game = { league: "NFL", sport: "football", team_abbr: "SPK", opponent_abbr: "OTR", date: "2026-12-13T18:00Z", event_id: "9001" };
+    hass.states["sensor.team_tracker"] = ent("sensor.team_tracker", "PRE", game);
+    hass.states["sensor.peaks"] = ent("sensor.peaks", "PRE", game);
+    hass.states["input_text.peaks_last_3"] = ent("input_text.peaks_last_3", "W,3,1,vs,OTR,12/1");
+    expect(uniqueGames(hass, ["sensor.team_tracker", "sensor.peaks"])).toEqual(["sensor.peaks"]);
   });
 });
