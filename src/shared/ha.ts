@@ -133,5 +133,5 @@ export function registerCard(type: string, name: string, description: string): v
   const w = window as any;
   w.customCards = w.customCards || [];
   if (w.customCards.some((c: any) => c.type === type)) return;
-  w.customCards.push({ type, name, description, preview: true, documentationURL: "https://github.com/NathanBland/glowline" });
+  w.customCards.push({ type, name, description, preview: true, documentationURL: "https://github.com/NathanBland/glowline-dashboard" });
 }

@@ -1,5 +1,5 @@
 {
-  "name": "glowline",
+  "name": "glowline-dashboard",
   "version": "0.1.0",
   "description": "Glowline: neon-alive Home Assistant cards and a dashboard strategy",
   "scripts": {

@@ -44,7 +44,7 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
 ### HACS (custom repository)
 
 1. In HACS, open the menu (⋮) → **Custom repositories**.
-2. Add `https://github.com/NathanBland/glowline` with the type **Dashboard**.
+2. Add `https://github.com/NathanBland/glowline-dashboard` with the type **Dashboard**.
 3. Find **Glowline** in HACS, then download it.
 4. Reload the browser (on the Companion app, clear the frontend cache under
    **Settings → Companion app → Debugging**).
