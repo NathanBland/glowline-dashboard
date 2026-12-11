@@ -15,9 +15,8 @@ editors, plus a dashboard strategy that builds the whole thing from your areas.
   printer and network latency.
 - **Strategy** `custom:glowline`: a home view plus one sub-view per area.
 
-Glowline needs one other custom card, [card-mod](https://github.com/thomasloven/lovelace-card-mod)
-(from HACS), for the red glow on open locks and garage doors. No button-card,
-layout-card or mushroom.
+> **Beta.** Glowline is in beta: expect rough edges, and please report them in
+> [Issues](https://github.com/NathanBland/glowline-dashboard/issues).
 
 ![The home view in dark mode](docs/screenshots/home-dark.png)
 
@@ -33,9 +32,24 @@ layout-card or mushroom.
 
 Screenshots come from the demo page with a made-up home (`npm run demo`).
 
+## Quick start
+
+1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS
+   (required, see [Requirements](#requirements)).
+2. Install Glowline from HACS ([Install](#install)).
+3. Optionally, install the [Glowline theme](#theme) and pick it in your profile.
+4. Create a dashboard whose raw configuration is
+   `strategy: {type: custom:glowline}` ([Create the dashboard](#create-the-dashboard)).
+5. Assign your devices to areas. Glowline builds one room per area.
+
 ## Requirements
 
 - Home Assistant 2025.5 or newer.
+- [HACS](https://hacs.xyz), or a manual install of the JavaScript files.
+- [card-mod](https://github.com/thomasloven/lovelace-card-mod),
+  from HACS. Without it the dashboard still works, minus the red glow on open
+  locks and garage doors, and the browser console warns that it's missing.
+- Areas, with your devices assigned to them.
 - A browser that supports `color-mix()` and container queries: Chrome or Edge
   111+, Safari 16.4+ (iOS 16.4+), Firefox 113+. The Home Assistant Companion
   apps use the system web view, so they follow the same versions.
@@ -70,7 +84,9 @@ Or by hand:
 
 1. In HACS, open the menu (⋮) → **Custom repositories**.
 2. Add `https://github.com/NathanBland/glowline-dashboard` with the type **Dashboard**.
-3. Find **Glowline** in HACS, then download it.
+3. Find **Glowline** in HACS, then download it. While Glowline is in beta,
+   turn on **Show beta versions** in the download dialog (or the repository's
+   ⋮ → **Redownload**) to get the latest beta release.
 4. Reload the browser (on the Companion app, clear the frontend cache under
    **Settings → Companion app → Debugging**).
 
@@ -78,9 +94,12 @@ HACS adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
 
 ### Manual
 
-1. Download `dist/glowline.js` and copy it to `/config/www/glowline/glowline.js`.
+1. Download `glowline.js` from the
+   [latest release](https://github.com/NathanBland/glowline-dashboard/releases)
+   and copy it to `/config/www/glowline/glowline.js`.
 2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**, enter the
-   URL `/local/glowline/glowline.js?v=0.1.0` and choose **JavaScript module**.
+   URL `/local/glowline/glowline.js?v=0.1.0-beta.1` and choose **JavaScript module**.
+   (The **Resources** tab appears once **Advanced mode** is on in your profile.)
    Change `?v=` whenever you update the file, so browsers fetch the new one.
 3. Reload the browser.
 
@@ -198,6 +217,21 @@ for its members. Assigning your players to areas makes the pick better.
 
 To change a view by hand, use **⋮ → Take control**. That copies the generated
 cards into a normal dashboard you can edit, and stops the automatic updates.
+
+## Troubleshooting
+
+- **"Custom element doesn't exist: glowline-…"** or **"Unknown strategy
+  custom:glowline":** the resource isn't loaded. Check it's listed under
+  **Settings → Dashboards → ⋮ → Resources**, then reload the browser without
+  its cache (on the Companion app, clear the frontend cache).
+- **No red glow on an open lock:** card-mod isn't installed or loaded. The
+  browser console says so.
+- **An old version keeps showing** after an update: reload without the cache.
+  For a manual install, change the resource's `?v=`.
+- **A room is missing:** its area has nothing Glowline can show, or its
+  entities are hidden, unavailable, or assigned to no area.
+- **No graphs:** the Recorder or History integration is off, or the sensors
+  have no history yet.
 
 ## Cards
 
