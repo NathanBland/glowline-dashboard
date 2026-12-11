@@ -289,6 +289,8 @@ export function shortName(hass: HomeAssistant, id: string, areaId?: string): str
     const rest = name.slice(area.length).replace(/^\s*[-:–]?\s*/, "");
     if (rest) name = rest;
   }
+  // "Nightstand Light Left" → "Nightstand Left".
+  if (id.startsWith("light.")) name = name.replace(/^(\S.*?)\s+light\s+(left|right|\d+)$/i, "$1 $2");
   // "Side garage door" → "Side garage".
   if (id.startsWith("cover.")) name = name.replace(/^(.+\S)\s+door$/i, "$1");
   // "kitchen-evening" → "Kitchen evening".

@@ -129,6 +129,10 @@ describe("picking for a real home", () => {
     expect(shortName(hass, "scene.den_cozy", "den")).toBe("Cozy");
     hass.states["scene.den_evening"] = ent("scene.den_evening", "", { friendly_name: "den-evening" });
     expect(shortName(hass, "scene.den_evening")).toBe("Den evening");
+    hass.states["light.den_nightstand_light_left"] = ent("light.den_nightstand_light_left", "off", { friendly_name: "Den Nightstand Light Left" });
+    expect(shortName(hass, "light.den_nightstand_light_left", "den")).toBe("Nightstand Left");
+    hass.states["cover.side_garage_door"] = ent("cover.side_garage_door", "closed", { friendly_name: "Side garage door" });
+    expect(shortName(hass, "cover.side_garage_door")).toBe("Side garage");
   });
   it("guesses a room icon from the name", () => {
     const hass = fakeHass();
