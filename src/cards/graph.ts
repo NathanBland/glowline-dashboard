@@ -85,6 +85,21 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
   protected updated(changed: PropertyValues) {
     if (changed.has("_config")) this._fetchedAt = 0;
     if (this.hass && Date.now() - this._fetchedAt > REFRESH_MS) this._fetch();
+    this._placeTip();
+  }
+
+  /** Put the tooltip beside the cursor on whichever side it fits, inside the card. */
+  private _placeTip() {
+    const tip = this.renderRoot.querySelector<HTMLElement>(".tip");
+    const wrap = tip?.parentElement;
+    if (!tip || !wrap) return;
+    const W = wrap.clientWidth;
+    const w = tip.offsetWidth;
+    const x = (Number(tip.dataset.x) || 0) * W;
+    const gap = 10;
+    let left = x + gap;
+    if (left + w > W - 4) left = x - gap - w;
+    tip.style.left = `${Math.max(4, Math.min(left, W - w - 4))}px`;
   }
 
   private async _fetch() {
@@ -201,10 +216,10 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
               const y = dotY(vals[hi], i);
               return y === undefined ? nothing : html`<i class="dot" style="left:${(hx / W) * 100}%;top:${y}px;background:${list[i].color}"></i>`;
             })}
-            <div class="tip ${hx > W / 2 ? "left" : ""}" style="left:${(hx / W) * 100}%">
+            <div class="tip" data-x=${hx / W} style="left:${(hx / W) * 100}%">
               <div class="tt">${tipTime}</div>
               ${list.map(
-                (e, i) => html`<div><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}<b>${fmt(series[i][hi], i)}</b></div>`,
+                (e, i) => html`<span class="n"><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}</span><b>${fmt(series[i][hi], i)}</b>`,
               )}
             </div>`
         : nothing}
@@ -324,10 +339,17 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         box-shadow: 0 0 0 2px var(--card-background-color, #fff);
         pointer-events: none;
       }
+      /* Sized to its content (an absolute box would otherwise shrink to the
+         space right of its anchor), as a name | value grid. */
       .tip {
         position: absolute;
         top: 4px;
-        transform: translateX(10px);
+        width: max-content;
+        max-width: calc(100% - 8px);
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: minmax(0, auto) auto;
+        column-gap: 12px;
         padding: 6px 9px;
         border-radius: 10px;
         background: color-mix(in srgb, var(--card-background-color, #fff) 92%, transparent);
@@ -338,11 +360,13 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         pointer-events: none;
         z-index: 1;
       }
-      .tip.left {
-        transform: translateX(calc(-100% - 10px));
-      }
       .tip .tt {
+        grid-column: 1 / -1;
         color: var(--gl-muted);
+      }
+      .tip .n {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .tip i {
         display: inline-block;
@@ -352,8 +376,7 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         margin-right: 6px;
       }
       .tip b {
-        margin-left: 10px;
-        float: right;
+        text-align: right;
         font-variant-numeric: tabular-nums;
       }
       .ln {
