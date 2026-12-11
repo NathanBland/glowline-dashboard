@@ -213,7 +213,7 @@ volume: true
 ```
 
 ```yaml
-type: custom:glowline-graph-card    # smooth 24 h lines; hover for each value
+type: custom:glowline-graph-card    # smooth 24 h lines; hover for values, hover or tap a legend item to focus a line
 name: Temperatures · 24 h
 hours_to_show: 24
 entities:

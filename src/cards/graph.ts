@@ -39,6 +39,9 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
   @state() private _samples: Record<string, Sample[]> = {};
   /** Bucket under the pointer, while hovering. */
   @state() private _hover?: number;
+  /** Line picked in the legend (hover, or tap to pin); the others fade. */
+  @state() private _focus?: number;
+  @state() private _pinned?: number;
   private _fetchedAt = 0;
   private _timer?: number;
 
@@ -168,6 +171,8 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
     const fmt = (v: number | undefined, i: number) => (v === undefined ? "–" : `${Math.round(v * 10) / 10} ${this._unit(list[i])}`.trim());
     const tipTime = hi === undefined ? "" : new Date(start + (hi / (count - 1)) * (end - start)).toLocaleTimeString(this.hass.locale?.language, { hour: "numeric", minute: "2-digit" });
     const range = (i: number) => (second[i] ? r2 : r1);
+    const picked = this._focus ?? this._pinned;
+    const fade = (i: number) => (picked !== undefined && picked !== i ? "faded" : "");
     const dotY = (v: number | undefined, i: number) => {
       const r = range(i);
       return v === undefined || !r ? undefined : 3 + (H - 6) - ((v - r[0]) / (r[1] - r[0])) * (H - 6);
@@ -185,8 +190,8 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
               svg`<linearGradient id="g${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color=${e.color} stop-opacity=${list.length > 2 ? ".14" : ".3"}></stop><stop offset="1" stop-color=${e.color} stop-opacity="0"></stop></linearGradient>`,
           )}
         </defs>
-        ${paths.map((p, i) => (p.area ? svg`<path d=${p.area} fill="url(#g${i})"></path>` : nothing))}
-        ${paths.map((p, i) => (p.line ? svg`<path class="ln" d=${p.line} stroke=${list[i].color}></path>` : nothing))}
+        ${paths.map((p, i) => (p.area ? svg`<path class=${fade(i)} d=${p.area} fill="url(#g${i})"></path>` : nothing))}
+        ${paths.map((p, i) => (p.line ? svg`<path class="ln ${fade(i)}" d=${p.line} stroke=${list[i].color}></path>` : nothing))}
         ${hi !== undefined ? svg`<line class="cur" x1=${hx} x2=${hx} y1="0" y2=${H}></line>` : nothing}
       </svg>
       ${hi !== undefined
@@ -204,7 +209,22 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
       </div>
       ${list.length > 1
         ? html`<div class="lg">
-            ${list.map((e) => html`<span><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}</span>`)}
+            ${list.map(
+              (e, i) =>
+                html`<span
+                  class="${fade(i)} ${this._pinned === i ? "pin" : ""}"
+                  role="button"
+                  tabindex="0"
+                  aria-pressed=${this._pinned === i ? "true" : "false"}
+                  @mouseenter=${() => (this._focus = i)}
+                  @mouseleave=${() => (this._focus = undefined)}
+                  @click=${(ev: Event) => {
+                    ev.stopPropagation();
+                    this._pinned = this._pinned === i ? undefined : i;
+                  }}
+                  ><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}</span
+                >`,
+            )}
           </div>`
         : nothing}
     </ha-card>`;
@@ -253,7 +273,22 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         font-size: 11px;
         color: color-mix(in srgb, var(--primary-text-color) 75%, transparent);
       }
+      .faded {
+        opacity: 0.12;
+      }
+      .ln,
+      .lg span,
+      path {
+        transition: opacity 0.2s ease;
+      }
+      .lg span.faded {
+        opacity: 0.45;
+      }
+      .lg span.pin {
+        font-weight: 600;
+      }
       .lg span {
+        cursor: pointer;
         display: inline-flex;
         align-items: center;
         gap: 6px;
