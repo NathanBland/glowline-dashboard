@@ -327,7 +327,7 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
       .row {
         display: flex;
         flex-wrap: nowrap;
-        gap: 8px;
+        gap: 6px;
         overflow-x: auto;
         scrollbar-width: none;
         padding: 2px 2px 4px;
