@@ -145,6 +145,7 @@ strategy:
           name: Window
       access: [lock.den_door]          # locks and covers (default: the room's own)
       cameras: [camera.den]            # default: the room's own
+      media: [media_player.den_tv]     # default: the room's TV or speaker group
       presence: [binary_sensor.den_motion]  # [] hides the presence chip
       temperature: sensor.den_temperature
       humidity: sensor.den_humidity

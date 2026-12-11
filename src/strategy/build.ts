@@ -20,6 +20,8 @@ export interface RoomConfig {
   access?: EntityItem[];
   /** Cameras for the Camera section. Default: the room's own. */
   cameras?: string[];
+  /** Media players for the Media section, in order. Default: the room's TV or speaker group. */
+  media?: string[];
   /** Occupancy sensors for the presence chip; [] for none. */
   presence?: string[];
   /** Temperature and humidity sensors for the banner, tile and graph. */
@@ -437,7 +439,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (climate.length)
     sections.push({ type: "grid", column_span: 1, cards: [...(of("climate").length ? [heading("Climate", "mdi:thermostat")] : []), ...climate] });
 
-  const media = roomPlayers(hass, of("media_player"), "room").slice(0, 4).map((entity) => mediaCard(entity));
+  const media = (room.media?.filter((id) => hass.states[id]) ?? roomPlayers(hass, of("media_player"), "room").slice(0, 4)).map((entity) => mediaCard(entity));
   // A vacuum's map camera belongs to the vacuum, and a printer's camera to the printer.
   const mapCams = onDeviceOf(hass, ids, (id) => domain(id) === "vacuum");
   const printerCams = onDeviceOf(hass, ids.filter((id) => id.endsWith("_print_progress")), () => true);
