@@ -130,6 +130,7 @@ strategy:
   rooms:                               # optional, by area id
     den:
       accent: "125,180,255"            # default: picked from the room's name
+      icon: mdi:sofa-outline           # tile, banner, chip and view (default: the area's icon)
       scenes:                          # the room's scene row, in this order
         - scene.den_movie
         - entity: script.den_fan_on    # scripts work too

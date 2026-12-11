@@ -22,6 +22,8 @@ export interface GraphConfig extends LovelaceCardConfig {
   hours_to_show?: number;
   points_per_hour?: number;
   height?: number;
+  /** Start the scale at zero for ms, % and s lines (latency, load). */
+  from_zero?: boolean;
 }
 
 const PALETTE = ["#ff7a59", "#a78bfa", "#4ade80", "#f472b6", "#38bdf8", "#facc15"];
@@ -67,7 +69,7 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
   }
 
   getGridOptions() {
-    return { columns: 12, rows: 3, min_rows: 2 };
+    return { columns: 12, rows: "auto" };
   }
 
   connectedCallback() {
@@ -151,7 +153,7 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
     const primary = series.filter((_s, i) => !second[i]);
     const secondary = series.filter((_s, i) => second[i]);
     // Latency and percentages read best from zero.
-    const zero = (i: number) => ["ms", "%", "s"].includes(this._unit(list[i]));
+    const zero = (i: number) => !!c.from_zero && ["ms", "%", "s"].includes(this._unit(list[i]));
     const r1 = extent(primary, 0.12, list.some((_e, i) => !second[i] && zero(i)) && list.every((_e, i) => second[i] || zero(i)));
     const r2 = extent(secondary, 0.12, list.some((_e, i) => second[i]) && list.every((_e, i) => !second[i] || zero(i)));
     const first = list[0];

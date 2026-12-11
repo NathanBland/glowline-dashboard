@@ -83,10 +83,10 @@ describe("strategy", () => {
     expect(all).not.toContain("custom:glowline-printer-card");
   });
 
-  it("area view puts scenes in the top section and uses two columns", () => {
+  it("area view puts scenes in the top section and uses three columns", () => {
     const v = buildAreaView(fakeHass(), cfg, "den");
-    expect(v.max_columns).toBe(2);
-    expect(v.sections[0].column_span).toBe(2);
+    expect(v.max_columns).toBe(3);
+    expect(v.sections[0].column_span).toBe(3);
     expect(types(v.sections[0].cards.flatMap((c: any) => c.cards ?? [c]))).toContain("custom:glowline-scene-card");
     expect(v.sections.flatMap((s) => s.cards).some((c: any) => c.type === "heading" && c.heading === "Scenes")).toBe(false);
   });

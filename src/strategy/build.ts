@@ -10,6 +10,8 @@ export interface RoomConfig {
   scenes?: EntityItem[];
   /** Accent "r,g,b". Default: picked from the room's name. */
   accent?: string;
+  /** Room icon for its tile, banner, chip and view. Default: the area's icon, else one picked from its name. */
+  icon?: string;
   /** Light tiles, in order; lights or switches. Default: the room's lights. */
   lights?: EntityItem[];
   /** Lights counted in "N of M lights on". Default: the bulbs among the light tiles. */
@@ -36,6 +38,7 @@ function roomCardOptions(room: RoomConfig = {}): Record<string, unknown> {
   const lights = room.count ?? room.lights?.map((x) => item(x).entity);
   return {
     ...(room.accent ? { accent: room.accent } : {}),
+    ...(room.icon ? { icon: room.icon } : {}),
     ...(lights ? { lights } : {}),
     ...(room.temperature ? { temperature_entity: room.temperature } : {}),
     ...(room.humidity ? { humidity_entity: room.humidity } : {}),
@@ -279,7 +282,7 @@ function climateCards(hass: HomeAssistant, ids: string[], graph?: Card): Card[] 
   const dial = main && (modes(main).some((m) => ["cool", "heat_cool", "auto"].includes(m)) || target(main) != null);
   if (main && dial) cards.push(thermostat(hass, main));
   else if (main) {
-    const hvac_modes = HVAC_ORDER.filter((m) => modes(main).includes(m));
+    const hvac_modes = ["off", "fan_only", "heat", "dry"].filter((m) => modes(main).includes(m));
     cards.push({ ...tile(hass, main), features: hvac_modes.length > 1 ? [{ type: "climate-hvac-modes", hvac_modes }] : [], features_position: "bottom" });
   }
   for (const entity of climates) if (entity !== main) cards.push(tile(hass, entity));
@@ -391,12 +394,15 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ...printers.map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...printerName(hass, progress_entity), ...FULL })),
     ...(config.latency_entities?.length
       ? [
-          graphCard(
-            networkTitle(hass, config.latency_entities),
-            // One shared scale from zero, so a quiet network reads as a low, flat line.
-            config.latency_entities.slice(0, 4).map((x, i) => ({ ...item(x), y_axis: "primary", color: NETWORK_COLORS[i] })),
-            6,
-          ),
+          {
+            ...graphCard(
+              networkTitle(hass, config.latency_entities),
+              // One shared scale from zero, so a quiet network reads as a low, flat line.
+              config.latency_entities.slice(0, 4).map((x, i) => ({ ...item(x), y_axis: "primary", color: NETWORK_COLORS[i] })),
+              6,
+            ),
+            from_zero: true,
+          },
         ]
       : []),
   ];
@@ -440,11 +446,11 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const sceneItems = (room.scenes?.map(item) ?? of("scene").map((entity) => ({ entity }))).filter((x) => hass.states[x.entity]);
   sections.push({
     type: "grid",
-    column_span: 2,
+    column_span: 3,
     cards: [
       {
         type: "custom:glowline-chips-card",
-        chips: [{ type: "area", name: "Home", icon: "mdi:home-variant", path: "home" }, ...orderedAreas(hass, config).map((a) => ({ type: "area", area: a, path: a, ...(config.rooms?.[a]?.accent ? { accent: config.rooms[a].accent } : {}) }))],
+        chips: [{ type: "area", name: "Home", icon: "mdi:home-variant", path: "home" }, ...orderedAreas(hass, config).map((a) => ({ type: "area", area: a, path: a, ...(config.rooms?.[a]?.accent ? { accent: config.rooms[a].accent } : {}), ...(config.rooms?.[a]?.icon ? { icon: config.rooms[a].icon } : {}) }))],
         ...FULL,
       },
       { type: "custom:glowline-room-card", area: areaId, variant: "banner", ...roomCardOptions(room), hidden_entities: hidden.length ? hidden : undefined, ...FULL },
@@ -458,7 +464,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (lightItems.length)
     sections.push({
       type: "grid",
-      column_span: 1,
+      column_span: 2,
       cards: [
         heading("Lights", "mdi:lightbulb-group-outline"),
         {
@@ -522,19 +528,20 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ...climate,
     ...block(
       "Access",
-      "mdi:door",
+      "mdi:shield-home-outline",
       access.map(({ entity, name, icon }) => ({ ...tile(hass, entity), name: name ?? label(entity), ...(icon ? { icon } : {}), ...FULL })),
     ),
   ];
   if (right.length) sections.push({ type: "grid", column_span: 1, cards: right });
-  if (side.length) sections.push({ type: "grid", column_span: 1, cards: side });
+  // With no lights and no right column, the rest takes the full width.
+  if (side.length) sections.push({ type: "grid", column_span: lightItems.length || right.length ? 1 : 3, cards: side });
 
   return {
     title: area.name,
     path: areaId,
-    icon: area.icon ?? undefined,
+    icon: room.icon ?? area.icon ?? undefined,
     type: "sections",
-    max_columns: 2,
+    max_columns: 3,
     dense_section_placement: true,
     top_margin: false,
     subview: true,

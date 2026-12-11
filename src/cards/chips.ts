@@ -51,6 +51,8 @@ export interface ChipView {
   color?: string;
   alert?: boolean;
   active?: boolean;
+  /** A room switcher chip (smaller, so ten fit on a desktop). */
+  room?: boolean;
   /** "r,g,b" for the active chip; default: the theme's primary color. */
   accent?: string;
   tap?: () => void;
@@ -242,6 +244,7 @@ export function buildChips(
           icon: c.icon ?? areaIcon(hass, c.area, "mdi:texture-box"),
           text: c.name ?? area!.name,
           active: !!path && location.pathname.endsWith(`/${path.replace(/^\//, "")}`),
+          room: true,
           accent: c.accent ?? (c.area ? areaAccent(hass, c.area) : undefined),
           tap: () => go(path),
         });
@@ -293,7 +296,7 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
     return html`<div class="row" role="list">
       ${chips.map(
         (c) => html`<button
-          class="chip ${c.alert ? "alert" : ""} ${c.active ? "active" : ""}"
+          class="chip ${c.alert ? "alert" : ""} ${c.active ? "active" : ""} ${c.room ? "room" : ""}"
           role="listitem"
           @click=${c.tap}
           ?disabled=${!c.tap}
@@ -304,6 +307,16 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
         </button>`,
       )}
     </div>`;
+  }
+
+  // Keep the current room's chip in view when the row scrolls.
+  protected updated() {
+    const active = this.shadowRoot?.querySelector<HTMLElement>(".chip.active");
+    const row = active?.parentElement;
+    if (!active || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = active.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + active.offsetWidth > row.scrollLeft + row.clientWidth * 0.9)
+      row.scrollLeft = Math.max(0, left - row.clientWidth / 2 + active.offsetWidth / 2);
   }
 
   static styles = [
@@ -338,6 +351,15 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
         cursor: pointer;
         white-space: nowrap;
         max-width: 240px;
+      }
+      .chip.room {
+        height: 34px;
+        padding: 0 11px;
+        gap: 6px;
+        font-size: 12.5px;
+      }
+      .chip.room ha-icon {
+        --mdc-icon-size: 16px;
       }
       .chip span {
         overflow: hidden;
