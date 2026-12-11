@@ -12,7 +12,7 @@ import { buildDashboardStubs, buildView, type GlowlineStrategyConfig, type Glowl
 export class GlowlineDashboardStrategy extends HTMLElement {
   static async generate(config: GlowlineStrategyConfig, hass: HomeAssistant) {
     if (!customElements.get("card-mod"))
-      console.warn("Glowline: card-mod is not installed, so open locks and garage doors won't glow. Install card-mod from HACS.");
+      console.warn("Glowline: card-mod is not installed, so open locks and garage doors won't glow. Install card-mod from the Marketplace (HACS).");
     return buildDashboardStubs(hass, config);
   }
 

@@ -34,9 +34,9 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
 
 ## Quick start
 
-1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS
-   (required, see [Requirements](#requirements)).
-2. Install Glowline from HACS ([Install](#install)).
+1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from the Marketplace
+   (HACS; required, see [Requirements](#requirements)).
+2. Install Glowline from the Marketplace ([Install](#install)).
 3. Optionally, install the [Glowline theme](#theme) and pick it in your profile.
 4. Create a dashboard whose raw configuration is
    `strategy: {type: custom:glowline}` ([Create the dashboard](#create-the-dashboard)).
@@ -45,9 +45,9 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
 ## Requirements
 
 - Home Assistant 2025.5 or newer.
-- [HACS](https://hacs.xyz), or a manual install of the JavaScript files.
+- The Marketplace ([HACS](https://hacs.xyz)), or a manual install of the JavaScript files.
 - [card-mod](https://github.com/thomasloven/lovelace-card-mod),
-  from HACS. Without it the dashboard still works, minus the red glow on open
+  from the Marketplace. Without it the dashboard still works, minus the red glow on open
   locks and garage doors, and the browser console warns that it's missing.
 - Areas, with your devices assigned to them.
 - A browser that supports `color-mix()` and container queries: Chrome or Edge
@@ -62,35 +62,35 @@ is there and is left out when it isn't.
 
 | For | Install | Required? |
 | --- | --- | --- |
-| The red glow on open locks and garage doors | [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS | Yes |
-| A TV remote under a room's TV | [universal-remote-card](https://github.com/Nerwyn/android-tv-card) from HACS | Optional |
+| The red glow on open locks and garage doors | [card-mod](https://github.com/thomasloven/lovelace-card-mod) from the Marketplace | Yes |
+| A TV remote under a room's TV | [universal-remote-card](https://github.com/Nerwyn/android-tv-card) from the Marketplace | Optional |
 | The Glowline look (fonts, headings, background) | [Glowline theme](#theme), from `NathanBland/glowline-theme` | Recommended; the cards follow any theme |
 | The 24-hour graphs | Home Assistant's **Recorder** and **History** (on by default) | Yes, for graphs |
 | Rooms | Areas, with devices assigned to them | Yes |
 | Weather in the hero and the Outside line | Any `weather` entity, such as the built-in Met.no forecast | Optional |
-| Game day | [TeamTracker](#teamtracker-setup) from HACS | Optional |
+| Game day | [TeamTracker](#teamtracker-setup) from the Marketplace | Optional |
 | Last 3 results | A `rest_command`, a text helper and the Glowline blueprint ([setup](#last-3-results-optional)) | Optional |
 | The channel on game cards | The Jellyfin integration ([setup](#jellyfin-channel-optional)) | Optional |
-| 3D printer card | A printer integration with a `_print_progress` sensor, such as Bambu Lab from HACS | Optional |
+| 3D printer card | A printer integration with a `_print_progress` sensor, such as Bambu Lab from the Marketplace | Optional |
 | Network graph | A latency sensor, such as the Ping integration, set as `latency_entities` | Optional |
 
 ## Install
 
-### HACS (custom repository)
+### Marketplace (HACS custom repository)
 
-[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=NathanBland&repository=glowline-dashboard&category=plugin)
+[![Open your Home Assistant instance and add this repository to the Marketplace (HACS).](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=NathanBland&repository=glowline-dashboard&category=plugin)
 
 Or by hand:
 
-1. In HACS, open the menu (⋮) → **Custom repositories**.
+1. In the Marketplace (HACS), open the menu (⋮) → **Custom repositories**.
 2. Add `https://github.com/NathanBland/glowline-dashboard` with the type **Dashboard**.
-3. Find **Glowline** in HACS, then download it. While Glowline is in beta,
+3. Find **Glowline** in the Marketplace, then download it. While Glowline is in beta,
    turn on **Show beta versions** in the download dialog (or the repository's
    ⋮ → **Redownload**) to get the latest beta release.
 4. Reload the browser (on the Companion app, clear the frontend cache under
    **Settings → Companion app → Debugging**).
 
-HACS adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
+The Marketplace adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
 
 ### Manual
 
@@ -106,9 +106,9 @@ HACS adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
 ### Theme
 
 The Glowline theme lives in its own repository, `NathanBland/glowline-theme`,
-because HACS installs a theme and a card from separate repositories.
+because the Marketplace (HACS) installs a theme and a card from separate repositories.
 
-- **HACS:** add `https://github.com/NathanBland/glowline-theme` as a custom
+- **Marketplace (HACS):** add `https://github.com/NathanBland/glowline-theme` as a custom
   repository with the type **Theme**, then download it.
 - **Manual:** copy `themes/glowline.yaml` to `/config/themes/`, and make sure
   your `configuration.yaml` loads themes:
@@ -332,7 +332,7 @@ cards:
 The game cards read [TeamTracker](https://github.com/vasqued2/ha-teamtracker)
 sensors.
 
-1. Install TeamTracker from HACS, then restart Home Assistant.
+1. Install TeamTracker from the Marketplace (HACS), then restart Home Assistant.
 2. **Settings → Devices & services → Add integration → Team Tracker.** Pick
    the league and enter the team's abbreviation, for example `NHL` and `PKS`.
    Repeat for each team; each team gets one sensor, such as `sensor.peaks`.

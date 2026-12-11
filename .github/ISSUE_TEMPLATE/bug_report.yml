@@ -17,7 +17,7 @@ body:
     id: version
     attributes:
       label: Glowline version
-      description: The HACS version, or the release you copied by hand.
+      description: The Marketplace (HACS) version, or the release you copied by hand.
     validations:
       required: true
   - type: input

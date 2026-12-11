@@ -20,7 +20,7 @@ bundled into one file, `dist/glowline.js`.
   `npm run demo` serves it; `scripts/screenshots.mjs` refreshes the README
   screenshots from it.
 
-`dist/glowline.js` is committed, because HACS serves it from the repository.
+`dist/glowline.js` is committed, because the Marketplace (HACS) serves it from the repository.
 Rebuild it with `npm run build` whenever `src/` changes; CI fails if it is stale.
 
 ## Style

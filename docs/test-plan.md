@@ -9,11 +9,11 @@ browser (≥ 1280px wide) and on a phone (Companion app or Safari/Chrome,
 
 - [ ] `npm ci && npm run build && npm run check` passes.
 - [ ] CI is green: Tests (gitleaks, sanitize, lint, typecheck, vitest, dist
-      up to date) and Validate (HACS action).
+      up to date) and Validate (the Marketplace's HACS action).
 
 ## Install
 
-- [ ] HACS custom repository (type Dashboard) downloads, and the resource
+- [ ] Marketplace (HACS) custom repository (type Dashboard) downloads, and the resource
       loads. The browser console shows `GLOWLINE <version>`.
 - [ ] Manual install from `/config/www` with a `?v=` resource works too.
 - [ ] Every card appears under **Add card** with a preview, and its visual
