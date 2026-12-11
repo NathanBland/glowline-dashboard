@@ -17,6 +17,11 @@ export interface GameConfig extends LovelaceCardConfig {
    * Default: input_text.<team sensor name>_last_3. The card never fetches results itself.
    */
   last3_entity?: string;
+  /**
+   * Opponent logo URL for the last 3, with {abbr} (lowercase) and {league} (from the sensor, lowercase),
+   * e.g. "https://example.com/logos/{league}/{abbr}.png". Default: none, the abbreviation only.
+   */
+  logo_url?: string;
   /** Jellyfin next-channel sensor. Default: sensor.jellyfin_next_channel_<team sensor name>. */
   jellyfin_entity?: string;
 }
@@ -38,6 +43,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         label: "Last 3 helper, filled by the blueprint (default: input_text.<sensor>_last_3)",
         selector: { entity: { domain: "input_text" } },
       },
+      { name: "logo_url", label: "Last 3 logo URL with {league} and {abbr} (optional)", selector: { text: {} } },
       {
         name: "jellyfin_entity",
         label: "Jellyfin next-channel sensor (optional)",
@@ -69,6 +75,14 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
     const raw = this._config.colors;
     const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : (a.team_colors ?? []);
     return [hexToRgb(list[0], "51,51,68"), hexToRgb(list[1], "153,153,170")];
+  }
+
+  private _oppLogo(abbr: string) {
+    const t = this._config.logo_url;
+    if (!t || !abbr) return nothing;
+    const league = String(this.hass!.states[this._config.entity]?.attributes.league ?? "").toLowerCase();
+    const src = t.replace(/\{abbr\}/g, encodeURIComponent(abbr.toLowerCase())).replace(/\{league\}/g, encodeURIComponent(league));
+    return html`<img src=${src} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />`;
   }
 
   /** The helper the last-3 blueprint fills: last3_entity, or input_text.<sensor>_last_3. */
@@ -179,7 +193,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
                       ${games.map(
                         (g) => html`<div class="fg ${g.win ? "w" : "l"}" title=${g.date}>
                           <div class="fo">
-                            <i>${g.atHome ? "vs" : "@"}</i><span>${g.opp}</span>
+                            <i>${g.atHome ? "vs" : "@"}</i>${this._oppLogo(g.opp)}<span>${g.opp}</span>
                           </div>
                           <div class="fs" aria-label=${g.win ? "Win" : "Loss"}>${g.ours}<i>–</i>${g.theirs}</div>
                         </div>`,
@@ -455,6 +469,7 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         gap: 4px;
       }
       .fg {
+        container-type: inline-size;
         position: relative;
         container-type: inline-size;
         padding: 6px 4px 6px 7px;
@@ -489,6 +504,17 @@ export class GlowlineGameCard extends GlowlineCard<GameConfig> {
         color: color-mix(in srgb, var(--primary-text-color) 75%, transparent);
         white-space: nowrap;
         overflow: hidden;
+      }
+      .fo img {
+        width: 14px;
+        height: 14px;
+        object-fit: contain;
+        flex: none;
+      }
+      @container (max-width: 52px) {
+        .fo img {
+          display: none;
+        }
       }
       .fo i {
         font-style: normal;

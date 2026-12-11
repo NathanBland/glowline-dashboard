@@ -8,6 +8,7 @@ import "./cards/graph";
 import "./cards/media";
 import "./cards/chips";
 import "./cards/grid";
+import "./cards/camera";
 import "./strategy/strategy";
 
 declare const __VERSION__: string;

@@ -23,6 +23,15 @@ export interface RoomSummary {
   media: string[];
   playing: boolean;
   alerts: string[];
+  /** Short texts for the active alerts ("Leak!", "Unlocked", "Main open"). */
+  alertTexts: string[];
+}
+
+/** An alert pill: shown while the entity is in one of the states. */
+export interface AlertRule {
+  entity: string;
+  state?: string[];
+  text?: string;
 }
 
 const OCCUPANCY_CLASSES = ["occupancy", "motion", "presence"];
@@ -34,7 +43,7 @@ export interface RoomOverrides {
   humidity_entity?: string;
   occupancy?: string[];
   media?: string[];
-  alerts?: string[];
+  alerts?: (string | AlertRule)[];
   hidden_entities?: string[];
 }
 
@@ -54,12 +63,19 @@ export function roomEntities(hass: HomeAssistant, areaId: string | undefined, o:
     occupancy:
       o.occupancy ?? of("binary_sensor").filter((id) => OCCUPANCY_CLASSES.includes(deviceClass(hass.states[id]) ?? "")),
     media: o.media ?? of("media_player"),
-    alerts: o.alerts ?? of("binary_sensor").filter((id) => ALERT_CLASSES.includes(deviceClass(hass.states[id]) ?? "")),
+    alerts: (
+      o.alerts ?? [
+        ...of("binary_sensor").filter((id) => ALERT_CLASSES.includes(deviceClass(hass.states[id]) ?? "")),
+        ...of("lock"),
+        ...of("cover").filter((id) => ["garage", "gate"].includes(deviceClass(hass.states[id]) ?? "")),
+      ]
+    ).map((a) => alertRule(hass, a, areaId)),
   };
 }
 
 export function roomSummary(hass: HomeAssistant, areaId: string | undefined, o: RoomOverrides = {}): RoomSummary {
   const e = roomEntities(hass, areaId, o);
+  const active = e.alerts.filter((a) => a.state.includes(hass.states[a.entity]?.state));
   const on = e.lights.filter((id) => hass.states[id]?.state === "on");
   const f = on.length
     ? on.reduce((t, id) => t + brightnessFraction(hass.states[id].attributes.brightness), 0) / on.length
@@ -75,8 +91,23 @@ export function roomSummary(hass: HomeAssistant, areaId: string | undefined, o: 
     occupied: e.occupancy.some((id) => hass.states[id]?.state === "on"),
     media: e.media,
     playing: e.media.some((id) => hass.states[id]?.state === "playing"),
-    alerts: e.alerts.filter((id) => hass.states[id]?.state === "on"),
+    alerts: active.map((a) => a.entity),
+    alertTexts: active.map((a) => a.text!),
   };
+}
+
+const LEAK_CLASSES: Record<string, string> = { moisture: "Leak!", smoke: "Smoke!", gas: "Gas!", carbon_monoxide: "CO!" };
+
+/** Fill in an alert's states and text from its domain and device class. */
+export function alertRule(hass: HomeAssistant, a: string | AlertRule, areaId?: string): Required<AlertRule> {
+  const r = typeof a === "string" ? { entity: a } : a;
+  const d = domain(r.entity);
+  const cls = deviceClass(hass.states[r.entity]) ?? "";
+  const state = r.state ?? (d === "lock" ? ["unlocked", "open", "jammed"] : d === "cover" ? ["open", "opening"] : ["on"]);
+  const text =
+    r.text ??
+    (d === "lock" ? "Unlocked" : LEAK_CLASSES[cls] ?? (d === "cover" ? `${shortName(hass, r.entity, areaId)} open` : "Open"));
+  return { entity: r.entity, state, text };
 }
 
 /** Temperature of a sensor or a climate entity's current_temperature. */

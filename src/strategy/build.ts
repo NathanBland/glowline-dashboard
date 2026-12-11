@@ -31,6 +31,13 @@ export interface RoomConfig {
   humidity?: string;
   /** Show the Climate · 24 h graph. Default: when the room has both temperature and humidity. */
   graph?: boolean;
+  /**
+   * A TV remote under Media, drawn with universal-remote-card when it is installed.
+   * Default: a remote entity on the same device as one of the room's players.
+   */
+  remote?: string | { entity: string; media_player?: string };
+  /** Red pills on the Home room tile. Default: leak, door and window sensors, locks and garage doors. */
+  alerts?: (string | { entity: string; state?: string[]; text?: string })[];
 }
 
 const item = (x: EntityItem): { entity: string; name?: string; icon?: string } => (typeof x === "string" ? { entity: x } : x);
@@ -45,6 +52,7 @@ function roomCardOptions(room: RoomConfig = {}): Record<string, unknown> {
     ...(room.temperature ? { temperature_entity: room.temperature } : {}),
     ...(room.humidity ? { humidity_entity: room.humidity } : {}),
     ...(room.presence ? { occupancy: room.presence } : {}),
+    ...(room.alerts ? { alerts: room.alerts } : {}),
   };
 }
 
@@ -61,6 +69,8 @@ export interface GlowlineStrategyConfig {
   cameras?: string[];
   /** TeamTracker sensors. Default: every TeamTracker sensor found. */
   teams?: string[];
+  /** Opponent logo URL for the game cards' last 3, with {league} and {abbr}. Default: abbreviations only. */
+  logo_url?: string;
   hidden_entities?: string[];
   weather_entity?: string;
   /** Sensors that report network latency in ms (status chip and Around the house). */
@@ -69,6 +79,8 @@ export interface GlowlineStrategyConfig {
   media_players?: string[];
   /** Labels by entity id, for cards the strategy picks itself (Now playing, Climate, Security). */
   names?: Record<string, string>;
+  /** Locks for Home's lock chip. Default: every door lock. One lock reads "<name> locked". */
+  locks?: string[];
   /** Sensors for Home's Temperatures graph, in order. Default: one per room. */
   temperatures?: EntityItem[];
   /** Set false to leave out the game day section. */
@@ -156,7 +168,7 @@ function printerCards(hass: HomeAssistant, progress_entity: string): Card[] {
   const same = dev ? Object.keys(hass.states).filter((id) => hass.entities?.[id]?.device_id === dev && hass.states[id].state !== "unavailable") : [];
   return [
     { type: "custom:glowline-printer-card", progress_entity, ...printerName(hass, progress_entity), ...FULL },
-    ...same.filter((id) => domain(id) === "camera").map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
+    ...same.filter((id) => domain(id) === "camera").map((entity) => ({ type: "custom:glowline-camera-card", entity, ...FULL })),
     ...same.filter((id) => domain(id) === "light").map((entity) => ({ type: "tile", entity, name: shortName(hass, entity), grid_options: { columns: "full" } })),
   ];
 }
@@ -164,6 +176,31 @@ function printerCards(hass: HomeAssistant, progress_entity: string): Card[] {
 const NETWORK_COLORS = ["#38bdf8", "#a78bfa", "#4ade80", "#f472b6"];
 
 const HVAC_ORDER = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off"];
+
+const canPosition = (hass: HomeAssistant, id: string) => {
+  const a = hass.states[id]?.attributes ?? {};
+  return ((Number(a.supported_features) || 0) & 4) !== 0 && !["garage", "gate", "door"].includes(String(a.device_class));
+};
+
+// universal-remote-card is optional: with it installed, a TV gets a d-pad remote.
+function remoteCard(hass: HomeAssistant, room: RoomConfig, remotes: string[], players: string[]): Card[] {
+  if (typeof customElements === "undefined" || !customElements.get("universal-remote-card")) return [];
+  const dev = (id: string) => hass.entities?.[id]?.device_id;
+  const conf = typeof room.remote === "string" ? { entity: room.remote } : room.remote;
+  const remote = conf?.entity ?? remotes.find((r) => dev(r) && players.some((p) => dev(p) === dev(r)));
+  if (!remote || !hass.states[remote]) return [];
+  const player = conf?.media_player ?? players.find((p) => dev(p) === dev(remote)) ?? players[0];
+  return [
+    {
+      type: "custom:universal-remote-card",
+      platform: "Android TV",
+      remote_id: remote,
+      ...(player ? { media_player_id: player } : {}),
+      rows: [["back", "home", "tv"], ["touchpad"], ["volume_down", "volume_mute", "volume_up"]],
+      ...FULL,
+    },
+  ];
+}
 
 // A native tile with the controls that fit its domain. Locks and covers come in
 // pairs (half width); everything else is full width.
@@ -174,7 +211,8 @@ function tile(hass: HomeAssistant, entity: string): Card {
     d === "lock"
       ? [{ type: "lock-commands" }]
       : d === "cover"
-        ? [{ type: "cover-open-close" }]
+        ? // Blinds that take a position get a slider under the buttons; garage doors don't.
+          [{ type: "cover-open-close" }, ...(canPosition(hass, entity) ? [{ type: "cover-position" }] : [])]
         : d === "vacuum"
           ? [{ type: "vacuum-commands", commands: ["start_pause", "stop", "return_home", "locate"] }]
           : d === "fan" && hass.states[entity]?.attributes.percentage !== undefined
@@ -304,7 +342,11 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (config.latency_entities?.length || config.media_players?.length) {
     chips.chips = [
       ...["people", "lock", "garage", "lights", "climate", "media", "vacuum", "printer"].map((type) =>
-        type === "media" && config.media_players?.length ? { type, entities: config.media_players } : { type },
+        type === "media" && config.media_players?.length
+          ? { type, entities: config.media_players }
+          : type === "lock" && config.locks?.length
+            ? { type, entities: config.locks, ...(config.locks.length === 1 && config.names?.[config.locks[0]] ? { label: config.names[config.locks[0]] } : {}) }
+            : { type },
       ),
       ...(config.latency_entities ?? []).map(item).map(({ entity }) => ({ type: "latency", entity })),
     ];
@@ -347,7 +389,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
       column_span: 4,
       cards: [
         heading("Game day", "mdi:trophy-outline"),
-        { type: "custom:glowline-grid-card", min_width: 250, fit: true, cards: uniqueGames(hass, teams).map((entity) => ({ type: "custom:glowline-game-card", entity })), ...FULL },
+        { type: "custom:glowline-grid-card", min_width: 250, fit: true, cards: uniqueGames(hass, teams).map((entity) => ({ type: "custom:glowline-game-card", entity, ...(config.logo_url ? { logo_url: config.logo_url } : {}) })), ...FULL },
       ],
     });
 
@@ -374,7 +416,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const cams = config.cameras?.filter((id) => hass.states[id]) ?? all.filter((id) => domain(id) === "camera" && !mapCams.has(id));
   const locks = doorLocks(hass, hidden).filter((id) => all.includes(id));
   const security: Card[] = [
-    ...cams.slice(0, 2).map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
+    ...cams.slice(0, 2).map((entity) => ({ type: "custom:glowline-camera-card", entity, ...FULL })),
     ...[...locks, ...[...garages].sort((a, z) => naturalCompare(shortName(hass, a), shortName(hass, z)))].map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity), grid_options: { columns: 6 } })),
   ];
   if (security.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
@@ -487,7 +529,8 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const showGraph = room.graph ?? (!!t && !!h);
   const climate = climateCards(hass, ids, showGraph && series.length ? graphCard("Climate · 24 h", series) : undefined);
 
-  const media = (room.media?.filter((id) => hass.states[id]) ?? roomPlayers(hass, of("media_player"), "room").slice(0, 4)).map((entity) => mediaCard(entity));
+  const players = room.media?.filter((id) => hass.states[id]) ?? roomPlayers(hass, of("media_player"), "room").slice(0, 4);
+  const media = [...players.map((entity) => mediaCard(entity)), ...remoteCard(hass, room, of("remote"), players)];
   // A vacuum's map camera belongs to the vacuum, and a printer's camera to the printer.
   const mapCams = onDeviceOf(hass, ids, (id) => domain(id) === "vacuum");
   const printerCams = onDeviceOf(hass, ids.filter((id) => id.endsWith("_print_progress")), () => true);
@@ -520,7 +563,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const block = (title: string, icon: string, cards: Card[]) => (cards.length ? [heading(title, icon), ...cards] : []);
   const side: Card[] = [
     ...block("Media", "mdi:speaker", media),
-    ...block("Camera", "mdi:cctv", cameras.map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL }))),
+    ...block("Camera", "mdi:cctv", cameras.map((entity) => ({ type: "custom:glowline-camera-card", entity, ...FULL }))),
     ...block("Cleaning", "mdi:robot-vacuum", vacuums.map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity) }))),
     ...block("3D printer", "mdi:printer-3d", printers.flatMap((progress_entity) => printerCards(hass, progress_entity))),
     ...block("Devices", "mdi:devices", devices),

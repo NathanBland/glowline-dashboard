@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
-import { sceneArea, countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
+import { alertRule, sceneArea, countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
   areaAccent, temperatureOf } from "../src/shared/model";
 import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
@@ -32,6 +32,7 @@ describe("roomSummary", () => {
     const attic = roomSummary(hass, "attic");
     expect(attic.on).toEqual([]);
     expect(attic.alerts).toEqual(["binary_sensor.attic_window"]);
+    expect(attic.alertTexts).toEqual(["Open"]);
     expect(attic.temperature).toBe("climate.attic");
   });
   it("uses overrides", () => {
@@ -246,5 +247,16 @@ describe("scene highlight and room", () => {
     const hass = fakeHass();
     hass.states["scene.den_evening"] = ent("scene.den_evening", "unknown", { friendly_name: "den-evening" });
     expect(sceneArea(hass, "scene.den_evening")).toBe("den");
+  });
+});
+
+describe("alert texts", () => {
+  it("words leaks, locks and garage doors", () => {
+    const hass = fakeHass();
+    hass.states["binary_sensor.den_leak"] = ent("binary_sensor.den_leak", "on", { device_class: "moisture" });
+    hass.states["lock.den_door"] = ent("lock.den_door", "unlocked");
+    expect(alertRule(hass, "binary_sensor.den_leak").text).toBe("Leak!");
+    expect(alertRule(hass, "lock.den_door")).toMatchObject({ text: "Unlocked", state: ["unlocked", "open", "jammed"] });
+    expect(alertRule(hass, { entity: "lock.den_door", text: "Patio unlocked" }).text).toBe("Patio unlocked");
   });
 });

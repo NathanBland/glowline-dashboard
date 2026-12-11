@@ -4,7 +4,6 @@ import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { navigate, numeric, registerCard, type LovelaceCardConfig } from "../shared/ha";
 import { areaAccent, areaIcon, roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
-import { friendlyName } from "../shared/ha";
 
 export interface RoomConfig extends LovelaceCardConfig, RoomOverrides {
   area?: string;
@@ -131,7 +130,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
     const n = s.on.length;
     const { t, h } = this._climate(s);
     const g = this.gesture(this._open, this._lightsOff);
-    const alerts = s.alerts.map((id) => friendlyName(this.hass!, id));
+    const alerts = s.alertTexts;
     return html`<ha-card
       class="clickable"
       tabindex="0"
@@ -149,9 +148,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         <div class="top">
           <div class="ic"><ha-icon .icon=${this._icon}></ha-icon></div>
           <div class="badges">
-            ${alerts.length
-              ? html`<span class="al" title=${alerts.join(", ")}>${alerts.length === 1 ? "Open" : `${alerts.length} open`}</span>`
-              : nothing}
+            ${alerts.map((t) => html`<span class="al">${t}</span>`)}
             ${s.playing ? html`<span class="pl"><ha-icon icon="mdi:play"></ha-icon></span>` : nothing}
             ${s.occupied ? html`<span class="occ" title="Occupied"></span>` : nothing}
           </div>
@@ -283,7 +280,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
       .al {
         font-size: 11px;
         font-weight: 700;
-        color: var(--gl-loss);
+        color: color-mix(in srgb, #ff9b9b 62%, var(--gl-text));
         background: rgba(255, 107, 107, 0.16);
         padding: 3px 8px;
         border-radius: 999px;

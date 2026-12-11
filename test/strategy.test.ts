@@ -179,9 +179,36 @@ describe("per-item names and room settings", () => {
     expect(titles(tempOnly)).not.toContain("Climate · 24 h");
     expect(titles({ ...cfg, rooms: { den: { temperature: "sensor.den_temperature", graph: true } } })).toContain("Climate · 24 h");
   });
+  it("gives a blind a position slider, not a garage door", () => {
+    const hass = fakeHass();
+    hass.states["cover.den_blind"] = ent("cover.den_blind", "open", { supported_features: 15, current_position: 40 });
+    hass.states["cover.den_gate"] = ent("cover.den_gate", "closed", { supported_features: 15, device_class: "garage" });
+    hass.entities["cover.den_blind"] = { entity_id: "cover.den_blind", area_id: "den" } as never;
+    hass.entities["cover.den_gate"] = { entity_id: "cover.den_gate", area_id: "den" } as never;
+    const cards = flat(buildAreaView(hass, cfg, "den").sections.flatMap((s) => s.cards));
+    const types = (id: string) => (cards.find((c) => c.entity === id)?.features as { type: string }[]).map((f) => f.type);
+    expect(types("cover.den_blind")).toEqual(["cover-open-close", "cover-position"]);
+    expect(types("cover.den_gate")).toEqual(["cover-open-close"]);
+  });
+  it("adds a TV remote only when universal-remote-card is installed", () => {
+    const hass = fakeHass();
+    hass.states["remote.den_tv"] = ent("remote.den_tv", "on");
+    hass.entities["remote.den_tv"] = { entity_id: "remote.den_tv", area_id: "den" } as never;
+    const remotes = () => flat(buildAreaView(hass, cfg, "den").sections.flatMap((s) => s.cards)).filter((c) => c.type === "custom:universal-remote-card");
+    const g = globalThis as { customElements?: unknown };
+    const saved = g.customElements;
+    g.customElements = undefined;
+    expect(remotes()).toHaveLength(0);
+    g.customElements = { get: (n: string) => n === "universal-remote-card" };
+    try {
+      expect(buildAreaView(hass, { ...cfg, rooms: { den: { remote: "remote.den_tv" } } }, "den").sections.flatMap((s) => flat(s.cards)).find((c) => c.type === "custom:universal-remote-card")).toMatchObject({ remote_id: "remote.den_tv" });
+    } finally {
+      g.customElements = saved;
+    }
+  });
   it("shows only the configured cameras", () => {
     const hass = fakeHass();
     const v = buildHomeView(hass, { ...cfg, cameras: [] });
-    expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("picture-entity");
+    expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("custom:glowline-camera-card");
   });
 });

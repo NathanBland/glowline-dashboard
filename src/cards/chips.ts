@@ -33,6 +33,8 @@ export interface ChipConfig {
   entities?: string[];
   area?: string;
   name?: string;
+  /** For one entity: the label before its state ("Front door" → "Front door locked"). */
+  label?: string;
   icon?: string;
   path?: string;
   /** Accent "r,g,b" for an area chip when its page is open. */
@@ -98,7 +100,7 @@ export function buildChips(
           text:
             c.name ??
             (locks.length === 1
-              ? `${friendlyName(hass, locks[0])} ${st(locks[0])?.state ?? "unknown"}`
+              ? `${c.label ?? friendlyName(hass, locks[0])} ${st(locks[0])?.state ?? "unknown"}`
               : open_.length
                 ? open_.length === 1
                   ? `${friendlyName(hass, open_[0])} unlocked`

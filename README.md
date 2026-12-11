@@ -132,6 +132,13 @@ strategy:
       accent: "125,180,255"            # default: picked from the room's name
       icon: mdi:sofa-outline           # tile, banner, chip and view (default: the area's icon)
       graph: true                      # Climate · 24 h graph (default: when it has temperature and humidity)
+      remote: remote.den_tv            # TV remote under Media; needs universal-remote-card (default: the TV's own remote)
+      alerts:                          # red pills on the Home room tile (default: leaks, doors, locks, garage doors)
+        - entity: binary_sensor.den_leak
+          text: Leak!
+        - entity: lock.den_door
+          state: [unlocked, jammed]
+          text: Unlocked
       scenes:                          # the room's scene row, in this order
         - scene.den_movie
         - entity: script.den_fan_on    # scripts work too
@@ -153,6 +160,8 @@ strategy:
       humidity: sensor.den_humidity
   cameras: [camera.front_porch]        # default: the first two found
   teams: [sensor.peaks, sensor.otters] # default: every TeamTracker sensor
+  logo_url: https://example.com/logos/{league}/{abbr}.png  # opponent logos in the last 3 (default: none)
+  locks: [lock.den_door]               # Home lock chip; one lock reads "Den door locked" (default: every door lock)
   game_day: true
   weather_entity: weather.forecast_home
   latency_entities:
@@ -250,6 +259,12 @@ entities:
     attribute: temperature           # plot an attribute instead of the state
     name: Outside
     color: "#38bdf8"
+```
+
+```yaml
+type: custom:glowline-camera-card   # live camera view with a CAMERA badge
+entity: camera.front_porch
+badge: CAMERA                       # text, or false to hide it
 ```
 
 ```yaml
