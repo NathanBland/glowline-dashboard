@@ -1,6 +1,6 @@
 import { domain } from "../src/shared/ha";
 import { describe, expect, it } from "vitest";
-import { buildAreaView, buildDashboard, buildHomeView, findTeams, orderedAreas, uniqueGames } from "../src/strategy/build";
+import { buildAreaView, buildDashboard, buildDashboardStubs, buildHomeView, buildView, findTeams, orderedAreas, uniqueGames } from "../src/strategy/build";
 import { ent, fakeHass } from "./fake-hass";
 
 const cfg = { type: "custom:glowline" };
@@ -220,5 +220,21 @@ describe("per-item names and room settings", () => {
     const hass = fakeHass();
     const v = buildHomeView(hass, { ...cfg, cameras: [] });
     expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("custom:glowline-camera-card");
+  });
+
+  it("lists views as stubs that a view strategy builds on demand", () => {
+    const hass = fakeHass();
+    const c = { ...cfg, rooms: { den: { icon: "mdi:sofa-outline" } } };
+    const stubs = buildDashboardStubs(hass, c).views;
+    const full = buildDashboard(hass, c).views;
+    const meta = (v: any) => ({ title: v.title, path: v.path, icon: v.icon, subview: v.subview });
+    expect(stubs.map(meta)).toEqual(full.map(meta));
+    for (const s of stubs) {
+      expect(s.strategy.type).toBe("custom:glowline");
+      expect((s as any).sections).toBeUndefined();
+    }
+    expect(buildView(hass, stubs[0].strategy)).toEqual(buildHomeView(hass, c));
+    expect(buildView(hass, stubs[1].strategy)).toEqual(buildAreaView(hass, c, "den"));
+    expect(buildView(hass, stubs[1].strategy).icon).toBe("mdi:sofa-outline");
   });
 });

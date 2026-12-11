@@ -498,7 +498,6 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const ids = areaEntities(hass, areaId, hidden).filter(
     (id) => !["unavailable", "unknown"].includes(hass.states[id].state) && (!printer.has(id) || id.endsWith("_print_progress")),
   );
-  const area = hass.areas[areaId];
   const label = (entity: string) => shortName(hass, entity, areaId);
   const of = (d: string) => ids.filter((id) => domain(id) === d);
   const sections: Section[] = [];
@@ -601,16 +600,52 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (side.length) sections.push({ type: "grid", column_span: lightItems.length || right.length ? 1 : 3, cards: side });
 
   return {
-    title: area.name,
-    path: areaId,
-    icon: room.icon ?? area.icon ?? undefined,
+    ...areaViewMeta(hass, config, areaId),
     type: "sections",
     max_columns: 3,
     dense_section_placement: true,
     top_margin: false,
-    subview: true,
     sections,
   };
+}
+
+/** What the dashboard needs to list an area's view (tabs, back arrow), without building it. */
+function areaViewMeta(hass: HomeAssistant, config: GlowlineStrategyConfig, areaId: string) {
+  const area = hass.areas[areaId];
+  return { title: area.name, path: areaId, icon: config.rooms?.[areaId]?.icon ?? area.icon ?? undefined, subview: true as const };
+}
+
+/** Options for the view strategy: the dashboard's own options plus which view to build. */
+export interface GlowlineViewStrategyConfig extends GlowlineStrategyConfig {
+  view: string; // "home" or an area id
+}
+
+export interface ViewStub {
+  title: string;
+  path: string;
+  icon?: string;
+  subview?: boolean;
+  strategy: GlowlineViewStrategyConfig;
+}
+
+/**
+ * The dashboard strategy's output: each view is a stub with a view strategy, so
+ * Home Assistant builds a view only when it's opened.
+ */
+export function buildDashboardStubs(hass: HomeAssistant, config: GlowlineStrategyConfig): { views: ViewStub[] } {
+  const options = { ...config, type: "custom:glowline" };
+  return {
+    views: [
+      { title: "Home", path: "home", icon: "mdi:home", strategy: { ...options, view: "home" } },
+      ...orderedAreas(hass, config).map((a) => ({ ...areaViewMeta(hass, config, a), strategy: { ...options, view: a } })),
+    ],
+  };
+}
+
+/** The view strategy: builds one view from its stub's options. */
+export function buildView(hass: HomeAssistant, config: GlowlineViewStrategyConfig): View {
+  const { view, ...options } = config;
+  return view === "home" || !hass.areas?.[view] ? buildHomeView(hass, options) : buildAreaView(hass, options, view);
 }
 
 export function buildDashboard(hass: HomeAssistant, config: GlowlineStrategyConfig): { views: View[] } {
