@@ -131,6 +131,7 @@ strategy:
     den:
       accent: "125,180,255"            # default: picked from the room's name
       icon: mdi:sofa-outline           # tile, banner, chip and view (default: the area's icon)
+      graph: true                      # Climate · 24 h graph (default: when it has temperature and humidity)
       scenes:                          # the room's scene row, in this order
         - scene.den_movie
         - entity: script.den_fan_on    # scripts work too

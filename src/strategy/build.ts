@@ -29,6 +29,8 @@ export interface RoomConfig {
   /** Temperature and humidity sensors for the banner, tile and graph. */
   temperature?: string;
   humidity?: string;
+  /** Show the Climate · 24 h graph. Default: when the room has both temperature and humidity. */
+  graph?: boolean;
 }
 
 const item = (x: EntityItem): { entity: string; name?: string; icon?: string } => (typeof x === "string" ? { entity: x } : x);
@@ -482,7 +484,8 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ...(t ? [{ entity: t, name: "Temperature", color: "#ff7a59" }] : []),
     ...(h ? [{ entity: h, name: "Humidity", color: "#38bdf8", ...(t ? { y_axis: "secondary" } : {}) }] : []),
   ];
-  const climate = climateCards(hass, ids, series.length ? graphCard("Climate · 24 h", series) : undefined);
+  const showGraph = room.graph ?? (!!t && !!h);
+  const climate = climateCards(hass, ids, showGraph && series.length ? graphCard("Climate · 24 h", series) : undefined);
 
   const media = (room.media?.filter((id) => hass.states[id]) ?? roomPlayers(hass, of("media_player"), "room").slice(0, 4)).map((entity) => mediaCard(entity));
   // A vacuum's map camera belongs to the vacuum, and a printer's camera to the printer.

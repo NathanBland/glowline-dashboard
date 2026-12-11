@@ -171,6 +171,14 @@ describe("per-item names and room settings", () => {
     const cards = flat(v.sections.flatMap((s) => s.cards));
     expect(cards.find((c) => c.entity === "climate.attic")).toMatchObject({ type: "tile", name: "Heater" });
   });
+  it("draws the room graph only with temperature and humidity, unless set", () => {
+    const hass = fakeHass();
+    const titles = (c: Record<string, unknown>) => flat(buildAreaView(hass, c as typeof cfg, "den").sections.flatMap((s) => s.cards)).map((x) => x.name);
+    const tempOnly = { ...cfg, rooms: { den: { temperature: "sensor.den_temperature", humidity: undefined } } };
+    hass.states = Object.fromEntries(Object.entries(hass.states).filter(([id]) => !id.includes("humidity")));
+    expect(titles(tempOnly)).not.toContain("Climate · 24 h");
+    expect(titles({ ...cfg, rooms: { den: { temperature: "sensor.den_temperature", graph: true } } })).toContain("Climate · 24 h");
+  });
   it("shows only the configured cameras", () => {
     const hass = fakeHass();
     const v = buildHomeView(hass, { ...cfg, cameras: [] });
