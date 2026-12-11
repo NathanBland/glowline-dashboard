@@ -1,14 +1,61 @@
-import { LitElement, type CSSResultGroup } from "lit";
-import { property, state } from "lit/decorators.js";
+import { LitElement, type CSSResultGroup, type PropertyValues } from "lit";
+import { state } from "lit/decorators.js";
 import { tokens } from "./styles";
 import type { HomeAssistant, LovelaceCardConfig } from "./ha";
+import { hassChanged, trackHass, type HassReads } from "./track";
 
 /** Shared card plumbing: config, hass, and a tap/hold gesture. */
 export abstract class GlowlineCard<C extends LovelaceCardConfig = LovelaceCardConfig> extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
   @state() protected _config!: C;
 
   static styles: CSSResultGroup = [tokens];
+  static properties = { hass: { attribute: false, noAccessor: true } };
+
+  /**
+   * Skip a render when only hass changed and none of the entities the last
+   * render read did. Home Assistant hands every card a new hass on each state
+   * change anywhere in the home (several per second), so without this every
+   * card re-renders all the time. Cards that pass hass on to native cards
+   * turn it off.
+   */
+  protected static trackEntities = true;
+
+  private _hass?: HomeAssistant;
+  /** hass with its states wrapped to record reads, set only while rendering. */
+  private _hassView?: HomeAssistant;
+  private _reads?: HassReads;
+
+  public get hass(): HomeAssistant | undefined {
+    return this._hassView ?? this._hass;
+  }
+
+  public set hass(value: HomeAssistant | undefined) {
+    const old = this._hass;
+    this._hass = value;
+    this.requestUpdate("hass", old);
+  }
+
+  protected shouldUpdate(changed: PropertyValues): boolean {
+    if (!(this.constructor as typeof GlowlineCard).trackEntities) return true;
+    if (!this._reads || changed.size !== 1 || !changed.has("hass")) return true;
+    const old = changed.get("hass") as HomeAssistant | undefined;
+    return !old || !this._hass || hassChanged(old, this._hass, this._reads);
+  }
+
+  protected update(changed: PropertyValues): void {
+    if (!this._hass || !(this.constructor as typeof GlowlineCard).trackEntities) {
+      super.update(changed);
+      return;
+    }
+    const tracked = trackHass(this._hass);
+    this._hassView = tracked.hass;
+    try {
+      super.update(changed);
+    } finally {
+      this._hassView = undefined;
+    }
+    this._reads = tracked.done();
+  }
 
   public setConfig(config: C): void {
     if (!config) throw new Error("Invalid configuration");

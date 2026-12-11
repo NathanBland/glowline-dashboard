@@ -21,6 +21,9 @@ export interface GridConfig extends LovelaceCardConfig {
  * title gives a section heading in the Glowline style.
  */
 export class GlowlineGridCard extends GlowlineCard<GridConfig> {
+  // Passes every hass on to the native card it wraps.
+  protected static trackEntities = false;
+
   @state() private _cards: HTMLElement[] = [];
   private _built?: string;
 

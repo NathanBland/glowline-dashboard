@@ -12,6 +12,9 @@ export interface CameraConfig extends LovelaceCardConfig {
 
 /** HA's picture-entity camera view with a live badge in the corner. */
 export class GlowlineCameraCard extends GlowlineCard<CameraConfig> {
+  // Passes every hass on to the native card it wraps.
+  protected static trackEntities = false;
+
   @state() private _inner?: HTMLElement;
   private _built?: string;
 
