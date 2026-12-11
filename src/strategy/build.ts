@@ -202,6 +202,17 @@ function remoteCard(hass: HomeAssistant, room: RoomConfig, remotes: string[], pl
   ];
 }
 
+// card-mod: an open or unlocked lock or garage door glows red and its icon pulses.
+const ALERT_STYLE = `{% if states(config.entity) in ['unlocked','unlocking','open','opening','jammed','on'] %}
+ha-card { box-shadow: 0 0 0 1px rgba(255,99,99,.45), 0 10px 34px -10px rgba(255,99,99,.6); }
+ha-tile-icon { border-radius: 50%; animation: gl-pulse 1.8s infinite; }
+@keyframes gl-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,99,99,.55) } 70% { box-shadow: 0 0 0 12px rgba(255,99,99,0) } 100% { box-shadow: 0 0 0 0 rgba(255,99,99,0) } }
+@media (prefers-reduced-motion: reduce) { ha-tile-icon { animation: none; } }
+{% endif %}`;
+
+const alertable = (hass: HomeAssistant, id: string) =>
+  domain(id) === "lock" || (domain(id) === "cover" && ["garage", "gate", "door"].includes(String(hass.states[id]?.attributes.device_class)));
+
 // A native tile with the controls that fit its domain. Locks and covers come in
 // pairs (half width); everything else is full width.
 function tile(hass: HomeAssistant, entity: string): Card {
@@ -220,7 +231,13 @@ function tile(hass: HomeAssistant, entity: string): Card {
             : d === "climate"
               ? [{ type: "target-temperature" }]
               : [];
-  return { type: "tile", entity, ...(features.length ? { features, features_position: "bottom", vertical: false } : {}), grid_options: { columns: half ? 6 : "full" } };
+  return {
+    type: "tile",
+    entity,
+    ...(features.length ? { features, features_position: "bottom", vertical: false } : {}),
+    grid_options: { columns: half ? 6 : "full" },
+    ...(alertable(hass, entity) ? { card_mod: { style: ALERT_STYLE } } : {}),
+  };
 }
 
 function thermostat(hass: HomeAssistant, entity: string): Card {
@@ -348,7 +365,8 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
             ? { type, entities: config.locks, ...(config.locks.length === 1 && config.names?.[config.locks[0]] ? { label: config.names[config.locks[0]] } : {}) }
             : { type },
       ),
-      ...(config.latency_entities ?? []).map(item).map(({ entity }) => ({ type: "latency", entity })),
+      // One network chip, from the first latency sensor; the rest go on the network graph.
+      ...(config.latency_entities ?? []).slice(0, 1).map(item).map(({ entity }) => ({ type: "latency", entity })),
     ];
   }
   sections.push({

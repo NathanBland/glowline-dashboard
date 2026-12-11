@@ -217,7 +217,7 @@ export function buildChips(
         if (!id || v === undefined) break;
         out.push({
           key,
-          icon: c.icon ?? "mdi:access-point-network",
+          icon: c.icon ?? "mdi:web",
           text: c.name ?? `${Math.round(v)} ms`,
           alert: v > 150,
           tap: () => open(id),

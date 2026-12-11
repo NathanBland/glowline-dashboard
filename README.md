@@ -15,8 +15,9 @@ editors, plus a dashboard strategy that builds the whole thing from your areas.
   printer and network latency.
 - **Strategy** `custom:glowline`: a home view plus one sub-view per area.
 
-Glowline needs no other custom cards: no button-card, card-mod, layout-card
-or mushroom.
+Glowline needs one other custom card, [card-mod](https://github.com/thomasloven/lovelace-card-mod)
+(from HACS), for the red glow on open locks and garage doors. No button-card,
+layout-card or mushroom.
 
 ![The home view in dark mode](docs/screenshots/home-dark.png)
 
@@ -41,12 +42,14 @@ Screenshots come from the demo page with a made-up home (`npm run demo`).
 
 ### What the full dashboard uses
 
-Glowline itself needs nothing else: no button-card, card-mod, layout-card,
+Glowline needs card-mod and nothing else: no button-card, layout-card,
 mushroom or mini-graph-card. Each part of the dashboard lights up when its data
 is there and is left out when it isn't.
 
 | For | Install | Required? |
 | --- | --- | --- |
+| The red glow on open locks and garage doors | [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS | Yes |
+| A TV remote under a room's TV | [universal-remote-card](https://github.com/Nerwyn/android-tv-card) from HACS | Optional |
 | The Glowline look (fonts, headings, background) | [Glowline theme](#theme), from `NathanBland/glowline-theme` | Recommended; the cards follow any theme |
 | The 24-hour graphs | Home Assistant's **Recorder** and **History** (on by default) | Yes, for graphs |
 | Rooms | Areas, with devices assigned to them | Yes |

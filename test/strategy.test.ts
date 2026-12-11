@@ -1,3 +1,4 @@
+import { domain } from "../src/shared/ha";
 import { describe, expect, it } from "vitest";
 import { buildAreaView, buildDashboard, buildHomeView, findTeams, orderedAreas, uniqueGames } from "../src/strategy/build";
 import { ent, fakeHass } from "./fake-hass";
@@ -205,6 +206,15 @@ describe("per-item names and room settings", () => {
     } finally {
       g.customElements = saved;
     }
+  });
+  it("styles lock and garage tiles to glow when open", () => {
+    const hass = fakeHass();
+    hass.states["lock.den_door"] = ent("lock.den_door", "unlocked");
+    hass.entities["lock.den_door"] = { entity_id: "lock.den_door", area_id: "den" } as never;
+    const cards = flat(buildAreaView(hass, cfg, "den").sections.flatMap((s) => s.cards));
+    const lock = cards.find((c) => c.entity === "lock.den_door") as { card_mod?: { style: string } };
+    expect(lock.card_mod?.style).toContain("gl-pulse");
+    expect(cards.filter((c) => c.type === "tile" && domain(String(c.entity)) === "switch").every((c) => !c.card_mod)).toBe(true);
   });
   it("shows only the configured cameras", () => {
     const hass = fakeHass();
