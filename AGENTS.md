@@ -25,8 +25,10 @@ Rebuild it with `npm run build` whenever `src/` changes; CI fails if it is stale
 
 ## Style
 
-US English (color, favorite), °F first in examples. No dependency on
-button-card, card-mod, layout-card or mushroom. Colors come from Home
+US English (color, favorite), °F first in examples. card-mod is the one
+required custom card (the red glow on open locks and garage doors);
+universal-remote-card is optional. No dependency on button-card, layout-card,
+mushroom or mini-graph-card. Colors come from Home
 Assistant theme variables through `color-mix()`, so cards follow light and dark
 themes. Respect `prefers-reduced-motion`.
 
