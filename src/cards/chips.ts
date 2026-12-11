@@ -343,25 +343,19 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        height: 40px;
-        padding: 0 14px;
+        height: 34px;
+        padding: 0 11px;
         border: none;
         border-radius: 10px;
         background: var(--gl-card);
         color: var(--gl-text);
-        font: 600 13px var(--gl-font);
+        font: 600 12.5px var(--gl-font);
         cursor: pointer;
         white-space: nowrap;
         max-width: 240px;
       }
       .chip.room {
-        height: 34px;
-        padding: 0 11px;
         gap: 6px;
-        font-size: 12.5px;
-      }
-      .chip.room ha-icon {
-        --mdc-icon-size: 16px;
       }
       .chip span {
         overflow: hidden;
@@ -371,7 +365,7 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
         cursor: default;
       }
       .chip ha-icon {
-        --mdc-icon-size: 18px;
+        --mdc-icon-size: 16px;
         flex: none;
       }
       .chip.alert {

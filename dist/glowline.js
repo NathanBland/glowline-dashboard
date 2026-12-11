@@ -498,9 +498,14 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
         border-radius: 50%;
         display: grid;
         place-items: center;
+        /* Unlit rooms get a neutral chip; the accent shows on hover. */
+        background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+        color: var(--secondary-text-color);
+        transition: all 0.5s ease;
+      }
+      ha-card:hover .room:not(.lit) .ic {
         background: rgba(var(--acc), 0.85);
         color: #10131f;
-        transition: all 0.5s ease;
       }
       .room.lit .ic {
         background: rgb(var(--rgb));
@@ -1653,25 +1658,19 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        height: 40px;
-        padding: 0 14px;
+        height: 34px;
+        padding: 0 11px;
         border: none;
         border-radius: 10px;
         background: var(--gl-card);
         color: var(--gl-text);
-        font: 600 13px var(--gl-font);
+        font: 600 12.5px var(--gl-font);
         cursor: pointer;
         white-space: nowrap;
         max-width: 240px;
       }
       .chip.room {
-        height: 34px;
-        padding: 0 11px;
         gap: 6px;
-        font-size: 12.5px;
-      }
-      .chip.room ha-icon {
-        --mdc-icon-size: 16px;
       }
       .chip span {
         overflow: hidden;
@@ -1681,7 +1680,7 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
         cursor: default;
       }
       .chip ha-icon {
-        --mdc-icon-size: 18px;
+        --mdc-icon-size: 16px;
         flex: none;
       }
       .chip.alert {

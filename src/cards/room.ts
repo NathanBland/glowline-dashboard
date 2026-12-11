@@ -242,9 +242,14 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         border-radius: 50%;
         display: grid;
         place-items: center;
+        /* Unlit rooms get a neutral chip; the accent shows on hover. */
+        background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+        color: var(--secondary-text-color);
+        transition: all 0.5s ease;
+      }
+      ha-card:hover .room:not(.lit) .ic {
         background: rgba(var(--acc), 0.85);
         color: #10131f;
-        transition: all 0.5s ease;
       }
       .room.lit .ic {
         background: rgb(var(--rgb));
