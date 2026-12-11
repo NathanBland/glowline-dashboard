@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
-import { areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
+import { countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
   areaAccent, temperatureOf } from "../src/shared/model";
 import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
@@ -202,5 +202,30 @@ describe("player modes", () => {
     const ids = ["media_player.attic_pair", "media_player.attic_clock", "media_player.all_attic_speakers"];
     expect(roomPlayers(hass, ids, "room")).toEqual(["media_player.all_attic_speakers"]);
     expect(roomPlayers(hass, [...ids, "media_player.den_tv"], "home")).toEqual(["media_player.den_tv", "media_player.all_attic_speakers"]);
+  });
+});
+
+describe("room lights", () => {
+  it("drops WLED segments and extra lights, keeps the main one", () => {
+    const hass = fakeHass();
+    for (const [id, name] of [["light.strip", "Strip"], ["light.strip_segment_1", "Strip Segment 1"], ["light.strip_accent", "Accent"]]) {
+      hass.states[id] = ent(id, "off", { friendly_name: name });
+      hass.entities![id] = { entity_id: id, device_id: "wled1", platform: "wled" } as any;
+    }
+    expect(roomLights(hass, ["light.strip", "light.strip_segment_1", "light.strip_accent", "light.den_lamp"])).toEqual(["light.strip", "light.den_lamp"]);
+  });
+  it("counts bulbs, and groups only when their members aren't listed", () => {
+    const hass = fakeHass();
+    hass.states["light.pair"] = ent("light.pair", "on", { entity_id: ["light.a", "light.b"] });
+    hass.states["light.other"] = ent("light.other", "on", { entity_id: ["light.c"] });
+    expect(countedLights(hass, ["light.pair", "light.a", "light.b", "light.other"])).toEqual(["light.a", "light.b", "light.other"]);
+  });
+  it("keeps a whole name when the room prefix leaves a generic word", () => {
+    const hass = fakeHass();
+    hass.states["light.den_lights"] = ent("light.den_lights", "off", { friendly_name: "Den Lights" });
+    hass.states["light.den_2"] = ent("light.den_2", "off", { friendly_name: "Den 2" });
+    expect(shortName(hass, "light.den_lights", "den")).toBe("Den Lights");
+    expect(shortName(hass, "light.den_2", "den")).toBe("Den 2");
+    expect(["Zone 10", "Zone 2", "Zone 1"].sort(naturalCompare)).toEqual(["Zone 1", "Zone 2", "Zone 10"]);
   });
 });

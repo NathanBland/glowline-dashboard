@@ -3,7 +3,7 @@ import { state } from "lit/decorators.js";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { domain, friendlyName, moreInfo, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { aliveStyle, brightnessFraction, lightRgb , tokens } from "../shared/styles";
+import { aliveStyle, brightnessFraction, lightRgb, tokens, WARM } from "../shared/styles";
 
 export interface LightConfig extends LovelaceCardConfig {
   entity: string;
@@ -17,7 +17,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
 
   static getConfigElement() {
     return formEditor([
-      { name: "entity", label: "Light", required: true, selector: { entity: { domain: "light" } } },
+      { name: "entity", label: "Light", required: true, selector: { entity: { domain: ["light", "switch"] } } },
       {
         type: "grid",
         name: "",
@@ -35,7 +35,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
   }
 
   protected validate(config: LightConfig) {
-    if (!config.entity || domain(config.entity) !== "light") throw new Error("Set entity to a light.");
+    if (!config.entity || !["light", "switch"].includes(domain(config.entity))) throw new Error("Set entity to a light or a light switch.");
   }
 
   getCardSize() {
@@ -48,7 +48,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
 
   private _toggle = () => {
     this.haptic("light");
-    this.hass!.callService("light", "toggle", { entity_id: this._config.entity });
+    this.hass!.callService(domain(this._config.entity), "toggle", { entity_id: this._config.entity });
   };
 
   private _slide = (ev: Event) => {
@@ -70,7 +70,9 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
     const f = brightnessFraction(s.attributes.brightness);
     const pct = this._drag ?? (on ? Math.max(1, Math.round(f * 100)) : 0);
     const dimmable = (s.attributes.supported_color_modes ?? []).some((m: string) => m !== "onoff");
-    const color = lightRgb(s);
+    // Warm white shows as a saturated amber, not a pale tint.
+    const raw = lightRgb(s);
+    const color: [number, number, number] = raw === WARM ? [255, 193, 7] : raw;
     const g = this.gesture(this._toggle, () => moreInfo(this, this._config.entity));
     return html`<ha-card style=${on ? aliveStyle(color, this._drag !== undefined ? pct / 100 : f) : ""} class=${on ? "on" : ""}>
       <div
@@ -88,7 +90,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
       >
         <div class="ic"><ha-icon .icon=${this._config.icon ?? s.attributes.icon ?? (on ? "mdi:lightbulb" : "mdi:lightbulb-outline")}></ha-icon></div>
         <div class="tx">
-          <div class="nm ellipsis">${name}</div>
+          <div class="nm">${name}</div>
           <div class="st muted">${s.state === "unavailable" ? "Unavailable" : on ? (dimmable ? `${pct}%` : "On") : "Off"}</div>
         </div>
       </div>
@@ -135,8 +137,8 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         transition: all 0.5s ease;
       }
       .on .ic {
-        background: rgba(var(--gl-rgb), 0.3);
-        color: rgb(var(--gl-rgb));
+        background: rgb(var(--gl-rgb));
+        color: #10131f;
       }
       .ic ha-icon {
         --mdc-icon-size: 22px;
@@ -145,6 +147,11 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         min-width: 0;
       }
       .nm {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
         font-size: 14px;
         font-weight: 600;
         line-height: 1.2;

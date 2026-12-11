@@ -1,6 +1,6 @@
 // Build the Glowline dashboard from the area registry. Pure functions, unit-tested.
 import { areaEntities, deviceClass, domain, entityArea, numeric, visibleEntities, type HomeAssistant, type LovelaceCardConfig } from "../shared/ha";
-import { doorLocks, garageDoors, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomTemperatures, sceneIcon, shortName } from "../shared/model";
+import { doorLocks, garageDoors, naturalCompare, onDeviceOf, primaryClimate, printerDeviceEntities, roomLights, roomPlayers, roomTemperatures, sceneIcon, shortName } from "../shared/model";
 
 /** An entity, or an entity with its own label and icon. */
 export type EntityItem = string | { entity: string; name?: string; icon?: string };
@@ -10,9 +10,36 @@ export interface RoomConfig {
   scenes?: EntityItem[];
   /** Accent "r,g,b". Default: picked from the room's name. */
   accent?: string;
+  /** Light tiles, in order; lights or switches. Default: the room's lights. */
+  lights?: EntityItem[];
+  /** Lights counted in "N of M lights on". Default: the bulbs among the light tiles. */
+  count?: string[];
+  /** Tiles for the Devices section, in order. Default: picked from the room. */
+  devices?: EntityItem[];
+  /** Locks and covers for the Access section. Default: the room's own. */
+  access?: EntityItem[];
+  /** Cameras for the Camera section. Default: the room's own. */
+  cameras?: string[];
+  /** Occupancy sensors for the presence chip; [] for none. */
+  presence?: string[];
+  /** Temperature and humidity sensors for the banner, tile and graph. */
+  temperature?: string;
+  humidity?: string;
 }
 
-const item = (x: EntityItem) => (typeof x === "string" ? { entity: x } : x);
+const item = (x: EntityItem): { entity: string; name?: string; icon?: string } => (typeof x === "string" ? { entity: x } : x);
+
+/** Room card settings that come from rooms.<area>. */
+function roomCardOptions(room: RoomConfig = {}): Record<string, unknown> {
+  const lights = room.count ?? room.lights?.map((x) => item(x).entity);
+  return {
+    ...(room.accent ? { accent: room.accent } : {}),
+    ...(lights ? { lights } : {}),
+    ...(room.temperature ? { temperature_entity: room.temperature } : {}),
+    ...(room.humidity ? { humidity_entity: room.humidity } : {}),
+    ...(room.presence ? { occupancy: room.presence } : {}),
+  };
+}
 
 export interface GlowlineStrategyConfig {
   type: string;
@@ -110,6 +137,17 @@ function printerName(hass: HomeAssistant, progress: string): { name?: string } {
   const e = hass.entities?.[progress];
   const d = e?.device_id ? hass.devices?.[e.device_id] : undefined;
   return d?.model ? { name: [d.manufacturer, d.model].filter(Boolean).join(" ") } : {};
+}
+
+// The printer's status card, then its camera and chamber light from the same device.
+function printerCards(hass: HomeAssistant, progress_entity: string): Card[] {
+  const dev = hass.entities?.[progress_entity]?.device_id;
+  const same = dev ? Object.keys(hass.states).filter((id) => hass.entities?.[id]?.device_id === dev && hass.states[id].state !== "unavailable") : [];
+  return [
+    { type: "custom:glowline-printer-card", progress_entity, ...printerName(hass, progress_entity), ...FULL },
+    ...same.filter((id) => domain(id) === "camera").map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
+    ...same.filter((id) => domain(id) === "light").map((entity) => ({ type: "tile", entity, name: shortName(hass, entity), grid_options: { columns: "full" } })),
+  ];
 }
 
 const HVAC_ORDER = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off"];
@@ -258,7 +296,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
         type: "custom:glowline-room-card",
         area,
         navigation_path: area,
-        ...(config.rooms?.[area]?.accent ? { accent: config.rooms[area].accent } : {}),
+        ...roomCardOptions(config.rooms?.[area]),
         hidden_entities: hidden.length ? hidden : undefined,
       })),
       ...FULL,
@@ -302,7 +340,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const locks = doorLocks(hass, hidden).filter((id) => all.includes(id));
   const security: Card[] = [
     ...cams.slice(0, 2).map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
-    ...[...locks, ...garages].map((entity) => tile(hass, entity)),
+    ...[...locks, ...garages].map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity) })),
   ];
   if (security.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
 
@@ -339,7 +377,9 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   };
 }
 
-const OTHER_DOMAINS = ["switch", "cover", "lock", "fan", "vacuum", "input_boolean", "humidifier"];
+// Binary sensors worth a tile on a room page.
+const DEVICE_SENSOR_CLASSES = ["door", "garage_door", "window", "opening", "moisture", "motion", "occupancy", "presence"];
+
 
 export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfig, areaId: string): View {
   const hidden = config.hidden_entities ?? [];
@@ -364,46 +404,81 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
         chips: [{ type: "area", name: "Home", icon: "mdi:home-variant", path: "home" }, ...orderedAreas(hass, config).map((a) => ({ type: "area", area: a, path: a, ...(config.rooms?.[a]?.accent ? { accent: config.rooms[a].accent } : {}) }))],
         ...FULL,
       },
-      { type: "custom:glowline-room-card", area: areaId, variant: "banner", ...(room.accent ? { accent: room.accent } : {}), hidden_entities: hidden.length ? hidden : undefined, ...FULL },
+      { type: "custom:glowline-room-card", area: areaId, variant: "banner", ...roomCardOptions(room), hidden_entities: hidden.length ? hidden : undefined, ...FULL },
       ...(sceneItems.length ? [{ type: "custom:glowline-grid-card", min_width: 140, cards: sceneCards(hass, sceneItems, areaId), ...FULL }] : []),
     ],
   });
 
-  const lights = of("light");
-  if (lights.length)
+  // Unavailable lights still get a tile, the way Home Assistant shows them.
+  const allLights = areaEntities(hass, areaId, hidden).filter((id) => domain(id) === "light" && !printer.has(id));
+  const lightItems = room.lights?.map(item).filter((x) => hass.states[x.entity]) ?? roomLights(hass, allLights).map(item);
+  if (lightItems.length)
     sections.push({
       type: "grid",
       column_span: 2,
       cards: [
         heading("Lights", "mdi:lightbulb-group-outline"),
-        { type: "custom:glowline-grid-card", min_width: 160, cards: lights.map((entity) => ({ type: "custom:glowline-light-card", entity, name: label(entity) })), ...FULL },
+        {
+          type: "custom:glowline-grid-card",
+          min_width: 160,
+          cards: lightItems.map(({ entity, name, icon }) => ({ type: "custom:glowline-light-card", entity, name: name ?? label(entity), ...(icon ? { icon } : {}) })),
+          ...FULL,
+        },
       ],
     });
 
-  const t = roomTemperatures(hass, ids)[0];
-  const h = sensorsOf(hass, ids, "humidity")[0];
+  const t = room.temperature ?? roomTemperatures(hass, ids)[0];
+  const h = room.humidity ?? sensorsOf(hass, ids, "humidity")[0];
   const series: Series[] = [
     ...(t ? [{ entity: t, name: "Temperature", color: "#ff7a59" }] : []),
     ...(h ? [{ entity: h, name: "Humidity", color: "#38bdf8", ...(t ? { y_axis: "secondary" } : {}) }] : []),
   ];
   const climate = climateCards(hass, ids, series.length ? graphCard("Climate · 24 h", series) : undefined);
-  if (climate.length) sections.push({ type: "grid", column_span: 1, cards: climate });
+  if (climate.length)
+    sections.push({ type: "grid", column_span: 1, cards: [...(of("climate").length ? [heading("Climate", "mdi:thermostat")] : []), ...climate] });
 
   const media = roomPlayers(hass, of("media_player"), "room").slice(0, 4).map((entity) => mediaCard(entity));
+  // A vacuum's map camera belongs to the vacuum, and a printer's camera to the printer.
+  const mapCams = onDeviceOf(hass, ids, (id) => domain(id) === "vacuum");
+  const printerCams = onDeviceOf(hass, ids.filter((id) => id.endsWith("_print_progress")), () => true);
+  const cameras = room.cameras?.filter((id) => hass.states[id]) ?? of("camera").filter((id) => !mapCams.has(id) && !printer.has(id) && !printerCams.has(id));
+  const access = room.access?.map(item).filter((x) => hass.states[x.entity]) ?? [...of("lock"), ...of("cover")].map(item);
+  const vacuums = of("vacuum");
+  const printers = ids.filter((id) => id.endsWith("_print_progress"));
   // A space heater's timer, mute and power-key switches repeat the heater itself.
-  const extras = onDeviceOf(hass, ids, (id) => ["climate", "fan", "media_player", "vacuum", "light", "camera"].includes(domain(id)));
-  const devices: Card[] = [
-    ...of("camera").map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
-    ...ids
-      .filter((id) => OTHER_DOMAINS.includes(domain(id)) && domain(id) !== "fan" && !extras.has(id))
-      .map((entity) => ({ ...tile(hass, entity), name: label(entity) })),
-    ...ids
-      .filter((id) => id.endsWith("_print_progress"))
-      .map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...printerName(hass, progress_entity), ...FULL })),
-  ];
+  const extras = onDeviceOf(hass, ids, (id) => ["climate", "fan", "media_player", "vacuum", "light", "camera", "lock", "cover"].includes(domain(id)));
+  const used = new Set(lightItems.map((x) => x.entity));
+  const autoDevices = ids
+    .filter((id) => !used.has(id) && !extras.has(id))
+    .filter((id) => {
+      const d = domain(id);
+      const cls = deviceClass(hass.states[id]) ?? "";
+      if (["switch", "input_boolean", "humidifier"].includes(d)) return true;
+      if (d === "binary_sensor") return DEVICE_SENSOR_CLASSES.includes(cls);
+      // A battery that needs changing.
+      if (d === "sensor" && cls === "battery") return (numeric(hass.states[id]) ?? 100) < 20;
+      return false;
+    })
+    .sort((a, b) => naturalCompare(label(a), label(b)))
+    .map(item);
+  const deviceItems = room.devices?.map(item).filter((x) => hass.states[x.entity]) ?? autoDevices;
+  const devices: Card[] = deviceItems.map(({ entity, name, icon }) => {
+    const n = name ?? label(entity);
+    const ic = icon ?? (domain(entity) === "switch" && /\bzone\b/i.test(n) ? "mdi:sprinkler-variant" : undefined);
+    return { ...tile(hass, entity), name: n, ...(ic ? { icon: ic } : {}) };
+  });
+  const block = (title: string, icon: string, cards: Card[]) => (cards.length ? [heading(title, icon), ...cards] : []);
   const side: Card[] = [
-    ...(media.length ? [heading("Media", "mdi:speaker"), ...media] : []),
-    ...(devices.length ? [heading("Devices", "mdi:devices"), ...devices] : []),
+    ...block("Media", "mdi:speaker", media),
+    ...block("Camera", "mdi:cctv", cameras.map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL }))),
+    ...block("Cleaning", "mdi:robot-vacuum", vacuums.map((entity) => ({ ...tile(hass, entity), name: label(entity) }))),
+    ...block("3D printer", "mdi:printer-3d", printers.flatMap((progress_entity) => printerCards(hass, progress_entity))),
+    ...block(
+      "Access",
+      "mdi:door",
+      access.map(({ entity, name, icon }) => ({ ...tile(hass, entity), name: name ?? label(entity), ...(icon ? { icon } : {}) })),
+    ),
+    ...block("Devices", "mdi:devices", devices),
   ];
   if (side.length) sections.push({ type: "grid", column_span: 1, cards: side });
 

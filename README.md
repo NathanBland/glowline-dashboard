@@ -135,6 +135,19 @@ strategy:
         - entity: script.den_fan_on    # scripts work too
           name: Fan on
           icon: mdi:fan
+      lights:                          # light tiles, in order (default: the room's lights)
+        - entity: light.den_ceiling
+          name: Ceiling
+        - light.den_lamp
+      count: [light.den_lamp]          # lights in "N of M on" (default: bulbs, not groups)
+      devices:                         # Devices tiles, in order (default: picked for you)
+        - entity: binary_sensor.den_window
+          name: Window
+      access: [lock.den_door]          # locks and covers (default: the room's own)
+      cameras: [camera.den]            # default: the room's own
+      presence: [binary_sensor.den_motion]  # [] hides the presence chip
+      temperature: sensor.den_temperature
+      humidity: sensor.den_humidity
   cameras: [camera.front_porch]        # default: the first two found
   teams: [sensor.peaks, sensor.otters] # default: every TeamTracker sensor
   game_day: true
@@ -149,7 +162,9 @@ strategy:
 
 Entities appear in a room when they, or their device, are assigned to that
 area. Hidden entities and diagnostic or configuration entities are left out,
-as are unavailable ones and areas with nothing to show.
+as are unavailable ones and areas with nothing to show. A room page groups
+what it finds under Media, Camera, Cleaning, 3D printer, Access and Devices.
+WLED segment lights are left out, since the device's main light covers them.
 
 Every room has an accent color for its banner, icon and switcher chip. The
 newest scene in a room's row is highlighted.

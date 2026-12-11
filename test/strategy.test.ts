@@ -138,6 +138,32 @@ describe("per-item names and room settings", () => {
     expect(scenes[0].group).toEqual(["scene.den_bright", "scene.den_movie"]);
     expect(top.find((c) => c.variant === "banner")).toMatchObject({ accent: "1,2,3" });
   });
+  it("room lights, count, devices and sensors come from the config", () => {
+    const hass = fakeHass();
+    hass.states["switch.den_porch"] = ent("switch.den_porch", "on", { friendly_name: "Den porch" });
+    const v = buildAreaView(
+      hass,
+      { ...cfg, rooms: { den: { lights: [{ entity: "switch.den_porch", name: "Porch light" }, "light.den_lamp"], count: ["light.den_lamp"], devices: [{ entity: "binary_sensor.den_motion", name: "Motion" }], temperature: "sensor.den_humidity" } } },
+      "den",
+    );
+    const cards = flat(v.sections.flatMap((s) => s.cards));
+    expect(cards.filter((c) => c.type === "custom:glowline-light-card").map((c) => [c.entity, c.name])).toEqual([
+      ["switch.den_porch", "Porch light"],
+      ["light.den_lamp", "Den Lamp"],
+    ]);
+    expect(cards.find((c) => c.variant === "banner")).toMatchObject({ lights: ["light.den_lamp"], temperature_entity: "sensor.den_humidity" });
+    expect(cards.find((c) => c.entity === "binary_sensor.den_motion")).toMatchObject({ type: "tile", name: "Motion" });
+  });
+  it("groups a room's locks and covers, cameras and vacuums under their own headings", () => {
+    const hass = fakeHass();
+    for (const [id, st] of [["lock.den_door", "locked"], ["cover.den_blind", "open"], ["vacuum.den_robot", "docked"], ["camera.den_cam", "idle"]]) {
+      hass.states[id] = ent(id, st, { friendly_name: id.split(".")[1].replace(/_/g, " ") });
+      hass.entities![id] = { entity_id: id, area_id: "den" } as any;
+    }
+    const v = buildAreaView(hass, cfg, "den");
+    const headings = flat(v.sections.flatMap((s) => s.cards)).filter((c) => c.type === "heading").map((c) => c.heading);
+    expect(headings).toEqual(expect.arrayContaining(["Camera", "Access", "Cleaning"]));
+  });
   it("shows only the configured cameras", () => {
     const hass = fakeHass();
     const v = buildHomeView(hass, { ...cfg, cameras: [] });

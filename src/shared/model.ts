@@ -48,7 +48,7 @@ export function roomEntities(hass: HomeAssistant, areaId: string | undefined, o:
   const printer = printerDeviceEntities(hass);
   const live = (id: string) => !["unavailable", "unknown"].includes(hass.states[id]?.state) && !printer.has(id);
   return {
-    lights: o.lights ?? withoutGroupMembers(hass, of("light").filter(live)),
+    lights: o.lights ?? countedLights(hass, roomLights(hass, of("light")).filter(live)),
     temperature: o.temperature_entity ?? roomTemperatures(hass, of("sensor"))[0] ?? climate,
     humidity: o.humidity_entity ?? sensorOf("humidity"),
     occupancy:
@@ -249,6 +249,10 @@ export function roomPlayers(hass: HomeAssistant, ids: string[], mode: "all" | "r
     return true;
   });
   if (mode === "room") {
+    // A room's TV is its main player.
+    const isTv = (id: string) => hass.states[id].attributes.device_class === "tv" || !!hass.states[id].attributes.app_name;
+    const tv = ranked.find(isTv);
+    if (tv) return ranked.filter((id) => id === tv || ["playing", "paused"].includes(hass.states[id].state));
     const group = ranked.find(isGroup);
     if (group) return ranked.filter((id) => id === group || ["playing", "paused"].includes(hass.states[id].state));
   }
@@ -287,7 +291,8 @@ export function shortName(hass: HomeAssistant, id: string, areaId?: string): str
   const area = areaId ? hass.areas?.[areaId]?.name : undefined;
   if (area && name.toLowerCase().startsWith(area.toLowerCase())) {
     const rest = name.slice(area.length).replace(/^\s*[-:–]?\s*/, "");
-    if (rest) name = rest;
+    // "Living Room Lights" → "Lights" or "Living Room 2" → "2" says nothing: keep it whole.
+    if (rest && !/^(lights?|lamps?|bulbs?|\d+)$/i.test(rest)) name = rest;
   }
   // "Nightstand Light Left" → "Nightstand Left".
   if (id.startsWith("light.")) name = name.replace(/^(\S.*?)\s+light\s+(left|right|\d+)$/i, "$1 $2");
@@ -384,6 +389,42 @@ export function roomTemperatures(hass: HomeAssistant, ids: string[]): string[] {
     return !NOT_ROOM_TEMP.test(`${s.attributes.friendly_name ?? ""} ${id}`);
   });
 }
+
+/**
+ * The bulbs a room counts: lights that aren't groups, plus groups whose members
+ * aren't listed themselves.
+ */
+export function countedLights(hass: HomeAssistant, lights: string[]): string[] {
+  const set = new Set(lights);
+  return lights.filter((id) => {
+    const m = hass.states[id]?.attributes.entity_id;
+    const members = Array.isArray(m) ? m.filter((x: string) => x !== id) : [];
+    return !members.length || !members.some((x: string) => set.has(x));
+  });
+}
+
+/**
+ * A room's light tiles: WLED segments and a WLED device's extra lights repeat
+ * its main light, so only the main light stays.
+ */
+export function roomLights(hass: HomeAssistant, lights: string[]): string[] {
+  const segment = (id: string) => /\bsegment\s*\d+$/i.test(hass.states[id]?.attributes.friendly_name ?? "") || /_segment_\d+$/.test(id);
+  const wledMain = new Map<string, string>();
+  for (const id of lights) {
+    const e = hass.entities?.[id];
+    if (e?.platform !== "wled" || !e.device_id || segment(id)) continue;
+    const cur = wledMain.get(e.device_id);
+    if (!cur || id.length < cur.length) wledMain.set(e.device_id, id);
+  }
+  return lights.filter((id) => {
+    if (segment(id)) return false;
+    const e = hass.entities?.[id];
+    return e?.platform !== "wled" || !e.device_id || wledMain.get(e.device_id) === id;
+  });
+}
+
+/** Sort by name, with numbers in order ("Zone 2" before "Zone 10"). */
+export const naturalCompare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
 /**
  * Light groups stand in for their members. A group of groups ("all bedroom
