@@ -158,13 +158,20 @@ strategy:
     - entity: sensor.server_cpu
       name: Server CPU
   media_players: [media_player.den_tv, media_player.all_speakers]  # default: picked for you
+  temperatures:                        # Home's Temperatures graph, in order (default: one per room)
+    - entity: sensor.den_temperature
+      name: Den
+  names:                               # labels for cards the strategy picks (Now playing, Climate)
+    media_player.den_tv: Den TV
   hidden_entities: [light.closet]
 ```
 
 Entities appear in a room when they, or their device, are assigned to that
 area. Hidden entities and diagnostic or configuration entities are left out,
 as are unavailable ones and areas with nothing to show. A room page groups
-what it finds under Media, Camera, Cleaning, 3D printer, Access and Devices.
+what it finds under Media, Camera, Cleaning, 3D printer and Devices on the
+left, and Climate and Access on the right. A scene stays highlighted until one
+of its room's lights is changed by hand, and the highlight takes the room's accent.
 WLED segment lights are left out, since the device's main light covers them.
 
 Every room has an accent color for its banner, icon and switcher chip. The

@@ -83,10 +83,10 @@ describe("strategy", () => {
     expect(all).not.toContain("custom:glowline-printer-card");
   });
 
-  it("area view puts scenes in the top section and uses three columns", () => {
+  it("area view puts scenes in the top section and uses two columns", () => {
     const v = buildAreaView(fakeHass(), cfg, "den");
-    expect(v.max_columns).toBe(3);
-    expect(v.sections[0].column_span).toBe(3);
+    expect(v.max_columns).toBe(2);
+    expect(v.sections[0].column_span).toBe(2);
     expect(types(v.sections[0].cards.flatMap((c: any) => c.cards ?? [c]))).toContain("custom:glowline-scene-card");
     expect(v.sections.flatMap((s) => s.cards).some((c: any) => c.type === "heading" && c.heading === "Scenes")).toBe(false);
   });
@@ -163,6 +163,13 @@ describe("per-item names and room settings", () => {
     const v = buildAreaView(hass, cfg, "den");
     const headings = flat(v.sections.flatMap((s) => s.cards)).filter((c) => c.type === "heading").map((c) => c.heading);
     expect(headings).toEqual(expect.arrayContaining(["Camera", "Access", "Cleaning"]));
+  });
+  it("a space heater is a compact tile; names apply on Home", () => {
+    const hass = fakeHass();
+    hass.states["climate.attic"] = ent("climate.attic", "off", { hvac_modes: ["off", "heat", "fan_only"], current_temperature: 64 });
+    const v = buildHomeView(hass, { ...cfg, names: { "climate.attic": "Heater" } });
+    const cards = flat(v.sections.flatMap((s) => s.cards));
+    expect(cards.find((c) => c.entity === "climate.attic")).toMatchObject({ type: "tile", name: "Heater" });
   });
   it("shows only the configured cameras", () => {
     const hass = fakeHass();

@@ -1,6 +1,6 @@
 // Build the Glowline dashboard from the area registry. Pure functions, unit-tested.
 import { areaEntities, deviceClass, domain, entityArea, numeric, visibleEntities, type HomeAssistant, type LovelaceCardConfig } from "../shared/ha";
-import { doorLocks, garageDoors, naturalCompare, onDeviceOf, primaryClimate, printerDeviceEntities, roomLights, roomPlayers, roomTemperatures, sceneIcon, shortName } from "../shared/model";
+import { areaAccent, sceneArea, doorLocks, garageDoors, naturalCompare, onDeviceOf, primaryClimate, printerDeviceEntities, roomLights, roomPlayers, roomTemperatures, sceneIcon, shortName } from "../shared/model";
 
 /** An entity, or an entity with its own label and icon. */
 export type EntityItem = string | { entity: string; name?: string; icon?: string };
@@ -62,6 +62,10 @@ export interface GlowlineStrategyConfig {
   latency_entities?: EntityItem[];
   /** Media players for Now playing, in order. Default: the best few found. */
   media_players?: string[];
+  /** Labels by entity id, for cards the strategy picks itself (Now playing, Climate, Security). */
+  names?: Record<string, string>;
+  /** Sensors for Home's Temperatures graph, in order. Default: one per room. */
+  temperatures?: EntityItem[];
   /** Set false to leave out the game day section. */
   game_day?: boolean;
 }
@@ -152,20 +156,22 @@ function printerCards(hass: HomeAssistant, progress_entity: string): Card[] {
   ];
 }
 
+const NETWORK_COLORS = ["#38bdf8", "#a78bfa", "#4ade80", "#f472b6"];
+
 const HVAC_ORDER = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off"];
 
 // A native tile with the controls that fit its domain. Locks and covers come in
 // pairs (half width); everything else is full width.
 function tile(hass: HomeAssistant, entity: string): Card {
   const d = domain(entity);
-  const half = ["lock", "cover", "switch", "input_boolean"].includes(d);
+  const half = ["switch", "input_boolean"].includes(d);
   const features: Card[] =
     d === "lock"
       ? [{ type: "lock-commands" }]
       : d === "cover"
         ? [{ type: "cover-open-close" }]
         : d === "vacuum"
-          ? [{ type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] }]
+          ? [{ type: "vacuum-commands", commands: ["start_pause", "stop", "return_home", "locate"] }]
           : d === "fan" && hass.states[entity]?.attributes.percentage !== undefined
             ? [{ type: "fan-speed" }]
             : d === "climate"
@@ -218,21 +224,33 @@ const sensorsOf = (hass: HomeAssistant, ids: string[], cls: string) =>
   ids.filter((id) => domain(id) === "sensor" && deviceClass(hass.states[id]) === cls && numeric(hass.states[id]) !== undefined);
 
 // Scene and script buttons. The newest scene in the row is highlighted.
-function sceneCards(hass: HomeAssistant, items: { entity: string; name?: string; icon?: string }[], areaId?: string): Card[] {
+function sceneCards(hass: HomeAssistant, config: GlowlineStrategyConfig, items: { entity: string; name?: string; icon?: string }[], areaId?: string): Card[] {
   const group = items.map((x) => x.entity).filter((id) => domain(id) === "scene");
   return items.map(({ entity, name, icon }) => {
     const label = name ?? shortName(hass, entity, areaId);
     const ic = icon ?? hass.states[entity].attributes.icon ?? sceneIcon(label);
-    return { type: "custom:glowline-scene-card", entity, name: label, ...(ic ? { icon: ic } : {}), group };
+    // The highlight takes the room's accent and ends when one of its lights is changed by hand.
+    const area = areaId ?? sceneArea(hass, entity);
+    const room = area ? config.rooms?.[area] : undefined;
+    const lights = room?.count ?? room?.lights?.map((x) => item(x).entity);
+    return {
+      type: "custom:glowline-scene-card",
+      entity,
+      name: label,
+      ...(ic ? { icon: ic } : {}),
+      group,
+      ...(area ? { accent: room?.accent ?? areaAccent(hass, area) } : {}),
+      ...(lights?.length ? { lights: lights.filter((id) => domain(id) === "light") } : {}),
+    };
   });
 }
 
-function favoriteCards(hass: HomeAssistant, items: { entity: string; name?: string; icon?: string }[]): Card[] {
+function favoriteCards(hass: HomeAssistant, config: GlowlineStrategyConfig, items: { entity: string; name?: string; icon?: string }[]): Card[] {
   const scenes = items.filter((x) => ["scene", "script"].includes(domain(x.entity)));
   const lights = items.filter((x) => domain(x.entity) === "light");
   const other = items.filter((x) => !scenes.includes(x) && !lights.includes(x));
   const cards: Card[] = [];
-  if (scenes.length) cards.push({ type: "custom:glowline-grid-card", min_width: 150, cards: sceneCards(hass, scenes), ...FULL });
+  if (scenes.length) cards.push({ type: "custom:glowline-grid-card", min_width: 150, cards: sceneCards(hass, config, scenes), ...FULL });
   if (lights.length)
     cards.push({
       type: "custom:glowline-grid-card",
@@ -254,8 +272,16 @@ function climateCards(hass: HomeAssistant, ids: string[], graph?: Card): Card[] 
   const fans = usable.filter((id) => domain(id) === "fan" || (domain(id) === "switch" && /heater|fan/i.test(id) && !covered.has(id)));
   const cards: Card[] = [];
   // The main thermostat gets the full dial; others (space heaters) are tiles.
+  // A heater with no cooling and no set point (a space heater) reads better as a compact tile with mode buttons.
   const main = primaryClimate(hass, climates);
-  if (main) cards.push(thermostat(hass, main));
+  const modes = (id: string) => (hass.states[id]?.attributes.hvac_modes as string[] | undefined) ?? [];
+  const target = (id: string) => hass.states[id]?.attributes.temperature ?? hass.states[id]?.attributes.target_temp_low;
+  const dial = main && (modes(main).some((m) => ["cool", "heat_cool", "auto"].includes(m)) || target(main) != null);
+  if (main && dial) cards.push(thermostat(hass, main));
+  else if (main) {
+    const hvac_modes = HVAC_ORDER.filter((m) => modes(main).includes(m));
+    cards.push({ ...tile(hass, main), features: hvac_modes.length > 1 ? [{ type: "climate-hvac-modes", hvac_modes }] : [], features_position: "bottom" });
+  }
   for (const entity of climates) if (entity !== main) cards.push(tile(hass, entity));
   for (const entity of fans) cards.push(tile(hass, entity));
   if (graph) cards.push(graph);
@@ -305,7 +331,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     });
   }
   const favs = (config.favorites ?? []).map(item).filter((x) => hass.states[x.entity]);
-  if (favs.length) rooms.push(heading("Favorites", "mdi:star-outline"), ...favoriteCards(hass, favs));
+  if (favs.length) rooms.push(heading("Favorites", "mdi:star-outline"), ...favoriteCards(hass, config, favs));
   if (rooms.length) sections.push({ type: "grid", column_span: 2, cards: rooms });
 
   // 3. Game day.
@@ -324,11 +350,13 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   // screens, while phones show it after Game day.
   // One temperature line per room, in room order.
   const allTemps = roomTemperatures(hass, all);
-  const temps: Series[] = areas
-    .map((area) => allTemps.find((id) => entityArea(hass, id) === area))
-    .filter((id): id is string => !!id)
-    .slice(0, 5)
-    .map((entity) => ({ entity, name: areaName(hass, entity) }));
+  const temps: Series[] = config.temperatures
+    ? config.temperatures.map(item).filter((x) => hass.states[x.entity]).map(({ entity, name }) => ({ entity, name: name ?? areaName(hass, entity) }))
+    : areas
+        .map((area) => allTemps.find((id) => entityArea(hass, id) === area))
+        .filter((id): id is string => !!id)
+        .slice(0, 5)
+        .map((entity) => ({ entity, name: areaName(hass, entity) }));
   if (temps.length && config.weather_entity && hass.states[config.weather_entity])
     temps.push({ entity: config.weather_entity, attribute: "temperature", name: "Outside" });
   const climate = climateCards(hass, all, temps.length ? graphCard("Temperatures · 24 h", temps) : undefined);
@@ -342,7 +370,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const locks = doorLocks(hass, hidden).filter((id) => all.includes(id));
   const security: Card[] = [
     ...cams.slice(0, 2).map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL })),
-    ...[...locks, ...garages].map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity) })),
+    ...[...locks, ...[...garages].sort((a, z) => naturalCompare(shortName(hass, a), shortName(hass, z)))].map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity), grid_options: { columns: 6 } })),
   ];
   if (security.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
 
@@ -356,16 +384,29 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     });
 
   // 7. Around the house.
-  const vacuums = all.filter((id) => domain(id) === "vacuum");
+  const vacuums = all.filter((id) => domain(id) === "vacuum").sort((a, z) => naturalCompare(shortName(hass, a), shortName(hass, z)));
   const printers = all.filter((id) => id.endsWith("_print_progress"));
   const around: Card[] = [
     ...vacuums.map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity) })),
     ...printers.map((progress_entity) => ({ type: "custom:glowline-printer-card", progress_entity, ...printerName(hass, progress_entity), ...FULL })),
     ...(config.latency_entities?.length
-      ? [graphCard(networkTitle(hass, config.latency_entities), config.latency_entities.slice(0, 4).map(item), 6)]
+      ? [
+          graphCard(
+            networkTitle(hass, config.latency_entities),
+            // One shared scale from zero, so a quiet network reads as a low, flat line.
+            config.latency_entities.slice(0, 4).map((x, i) => ({ ...item(x), y_axis: "primary", color: NETWORK_COLORS[i] })),
+            6,
+          ),
+        ]
       : []),
   ];
   if (around.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
+
+  // Labels from config.names, for cards the strategy picked itself.
+  const names = config.names ?? {};
+  const rename = (cards: Card[]): Card[] =>
+    cards.map((c) => ({ ...c, ...(c.entity && names[c.entity as string] ? { name: names[c.entity as string] } : {}), ...(c.cards ? { cards: rename(c.cards as Card[]) } : {}) }));
+  for (const sec of sections) sec.cards = rename(sec.cards);
 
   return {
     title: "Home",
@@ -399,7 +440,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const sceneItems = (room.scenes?.map(item) ?? of("scene").map((entity) => ({ entity }))).filter((x) => hass.states[x.entity]);
   sections.push({
     type: "grid",
-    column_span: 3,
+    column_span: 2,
     cards: [
       {
         type: "custom:glowline-chips-card",
@@ -407,7 +448,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
         ...FULL,
       },
       { type: "custom:glowline-room-card", area: areaId, variant: "banner", ...roomCardOptions(room), hidden_entities: hidden.length ? hidden : undefined, ...FULL },
-      ...(sceneItems.length ? [{ type: "custom:glowline-grid-card", min_width: 140, cards: sceneCards(hass, sceneItems, areaId), ...FULL }] : []),
+      ...(sceneItems.length ? [{ type: "custom:glowline-grid-card", min_width: 140, cards: sceneCards(hass, config, sceneItems, areaId), ...FULL }] : []),
     ],
   });
 
@@ -417,7 +458,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (lightItems.length)
     sections.push({
       type: "grid",
-      column_span: 2,
+      column_span: 1,
       cards: [
         heading("Lights", "mdi:lightbulb-group-outline"),
         {
@@ -436,8 +477,6 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ...(h ? [{ entity: h, name: "Humidity", color: "#38bdf8", ...(t ? { y_axis: "secondary" } : {}) }] : []),
   ];
   const climate = climateCards(hass, ids, series.length ? graphCard("Climate · 24 h", series) : undefined);
-  if (climate.length)
-    sections.push({ type: "grid", column_span: 1, cards: [...(of("climate").length ? [heading("Climate", "mdi:thermostat")] : []), ...climate] });
 
   const media = (room.media?.filter((id) => hass.states[id]) ?? roomPlayers(hass, of("media_player"), "room").slice(0, 4)).map((entity) => mediaCard(entity));
   // A vacuum's map camera belongs to the vacuum, and a printer's camera to the printer.
@@ -467,21 +506,27 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   const devices: Card[] = deviceItems.map(({ entity, name, icon }) => {
     const n = name ?? label(entity);
     const ic = icon ?? (domain(entity) === "switch" && /\bzone\b/i.test(n) ? "mdi:sprinkler-variant" : undefined);
-    return { ...tile(hass, entity), name: n, ...(ic ? { icon: ic } : {}) };
+    return { ...tile(hass, entity), name: n, ...(ic ? { icon: ic } : {}), grid_options: { columns: 6 } };
   });
   const block = (title: string, icon: string, cards: Card[]) => (cards.length ? [heading(title, icon), ...cards] : []);
   const side: Card[] = [
     ...block("Media", "mdi:speaker", media),
     ...block("Camera", "mdi:cctv", cameras.map((entity) => ({ type: "picture-entity", entity, camera_view: "auto", show_state: false, show_name: false, ...FULL }))),
-    ...block("Cleaning", "mdi:robot-vacuum", vacuums.map((entity) => ({ ...tile(hass, entity), name: label(entity) }))),
+    ...block("Cleaning", "mdi:robot-vacuum", vacuums.map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity) }))),
     ...block("3D printer", "mdi:printer-3d", printers.flatMap((progress_entity) => printerCards(hass, progress_entity))),
+    ...block("Devices", "mdi:devices", devices),
+  ];
+  // Right column: Climate, then Access, the way layout reads on wide screens.
+  const right: Card[] = [
+    ...(of("climate").length ? [heading("Climate", "mdi:thermostat")] : []),
+    ...climate,
     ...block(
       "Access",
       "mdi:door",
-      access.map(({ entity, name, icon }) => ({ ...tile(hass, entity), name: name ?? label(entity), ...(icon ? { icon } : {}) })),
+      access.map(({ entity, name, icon }) => ({ ...tile(hass, entity), name: name ?? label(entity), ...(icon ? { icon } : {}), ...FULL })),
     ),
-    ...block("Devices", "mdi:devices", devices),
   ];
+  if (right.length) sections.push({ type: "grid", column_span: 1, cards: right });
   if (side.length) sections.push({ type: "grid", column_span: 1, cards: side });
 
   return {
@@ -489,7 +534,7 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     path: areaId,
     icon: area.icon ?? undefined,
     type: "sections",
-    max_columns: 3,
+    max_columns: 2,
     dense_section_placement: true,
     top_margin: false,
     subview: true,

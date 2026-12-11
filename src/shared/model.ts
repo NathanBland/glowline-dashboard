@@ -100,10 +100,16 @@ const sceneTime = (s?: HassEntity): number => {
  * A scene is active when it is the most recently activated scene in its group.
  * A scene's state is the timestamp of its last activation.
  */
-export function sceneActive(hass: HomeAssistant, entityId: string, group: string[]): boolean {
+export function sceneActive(hass: HomeAssistant, entityId: string, group: string[], lights: string[] = []): boolean {
   const mine = sceneTime(hass.states[entityId]);
   if (!mine) return false;
-  return group.every((id) => id === entityId || sceneTime(hass.states[id]) <= mine);
+  if (!group.every((id) => id === entityId || sceneTime(hass.states[id]) <= mine)) return false;
+  // A light changed by hand after the scene ran means the scene no longer holds.
+  // Lights take a moment to follow the scene, so allow a short grace period.
+  return lights.every((id) => {
+    const changed = Date.parse(hass.states[id]?.last_changed ?? "");
+    return Number.isNaN(changed) || changed <= mine + 60_000;
+  });
 }
 
 // ── weather ─────────────────────────────────────────────────────────────────
@@ -455,6 +461,15 @@ const ROOM_ACCENTS: [RegExp, string][] = [
   [/outside|outdoor|yard|garden|patio|deck/i, "45,212,191"],
 ];
 const PALETTE = ["255,181,71", "255,122,89", "167,139,250", "56,189,248", "244,114,182", "250,204,21", "74,222,128", "45,212,191"];
+
+/** A scene's room: its own area, else the area its name starts with ("Kitchen evening"). */
+export function sceneArea(hass: HomeAssistant, entityId: string): string | undefined {
+  const own = entityArea(hass, entityId);
+  if (own) return own;
+  const text = `${hass.states[entityId]?.attributes.friendly_name ?? ""}|${entityId.split(".")[1]}`.toLowerCase().replace(/[_-]/g, " ");
+  const hits = Object.values(hass.areas ?? {}).filter((a) => text.startsWith(a.name.toLowerCase()) || text.includes(`|${a.name.toLowerCase()}`));
+  return hits.sort((a, b) => b.name.length - a.name.length)[0]?.area_id;
+}
 
 export function areaAccent(hass: HomeAssistant, areaId: string | undefined): string {
   if (!areaId) return PALETTE[3];

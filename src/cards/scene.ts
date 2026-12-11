@@ -3,7 +3,7 @@ import { tokens } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { areaEntities, domain, entityArea, friendlyName, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { sceneActive } from "../shared/model";
+import { areaAccent, sceneActive, sceneArea } from "../shared/model";
 
 export interface SceneConfig extends LovelaceCardConfig {
   entity: string;
@@ -11,8 +11,10 @@ export interface SceneConfig extends LovelaceCardConfig {
   icon?: string;
   /** Scenes that share the highlight. Default: scenes in the same area. */
   group?: string[];
-  /** Highlight color "r,g,b". */
+  /** Highlight color "r,g,b". Default: the accent of the scene's room. */
   accent?: string;
+  /** Lights whose manual change ends the highlight. */
+  lights?: string[];
 }
 
 export class GlowlineSceneCard extends GlowlineCard<SceneConfig> {
@@ -69,12 +71,12 @@ export class GlowlineSceneCard extends GlowlineCard<SceneConfig> {
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const c = this._config;
-    const active = domain(c.entity) === "scene" && sceneActive(this.hass, c.entity, this._group());
+    const active = domain(c.entity) === "scene" && sceneActive(this.hass, c.entity, this._group(), c.lights);
     const g = this.gesture(this._run);
     return html`<ha-card>
       <div
         class="sc clickable ${active ? "on" : ""}"
-        style="--acc:${c.accent ?? "125,180,255"}"
+        style="--acc:${c.accent ?? (sceneArea(this.hass, c.entity) ? areaAccent(this.hass, sceneArea(this.hass, c.entity)) : "125,180,255")}"
         tabindex="0"
         role="button"
         aria-pressed=${active ? "true" : "false"}

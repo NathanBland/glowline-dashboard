@@ -11,6 +11,13 @@ export interface LightConfig extends LovelaceCardConfig {
   icon?: string;
 }
 
+// Groups get the group bulb; off lights the crossed-out bulb.
+function defaultIcon(s: { entity_id: string; attributes: Record<string, any> }, on: boolean): string {
+  const group = Array.isArray(s.attributes.entity_id) && s.attributes.entity_id.length > 1;
+  if (domain(s.entity_id) === "switch") return on ? "mdi:light-switch" : "mdi:light-switch-off";
+  return group ? (on ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off") : on ? "mdi:lightbulb" : "mdi:lightbulb-off-outline";
+}
+
 export class GlowlineLightCard extends GlowlineCard<LightConfig> {
   /** Brightness % while the slider is being dragged. */
   @state() private _drag?: number;
@@ -88,7 +95,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         @keydown=${g.key}
         @contextmenu=${(e: Event) => e.preventDefault()}
       >
-        <div class="ic"><ha-icon .icon=${this._config.icon ?? s.attributes.icon ?? (on ? "mdi:lightbulb" : "mdi:lightbulb-outline")}></ha-icon></div>
+        <div class="ic"><ha-icon .icon=${this._config.icon ?? s.attributes.icon ?? defaultIcon(s, on)}></ha-icon></div>
         <div class="tx">
           <div class="nm">${name}</div>
           <div class="st muted">${s.state === "unavailable" ? "Unavailable" : on ? (dimmable ? `${pct}%` : "On") : "Off"}</div>

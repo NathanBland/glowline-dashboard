@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
-import { countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
+import { sceneArea, countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
   areaAccent, temperatureOf } from "../src/shared/model";
 import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
@@ -227,5 +227,24 @@ describe("room lights", () => {
     expect(shortName(hass, "light.den_lights", "den")).toBe("Den Lights");
     expect(shortName(hass, "light.den_2", "den")).toBe("Den 2");
     expect(["Zone 10", "Zone 2", "Zone 1"].sort(naturalCompare)).toEqual(["Zone 1", "Zone 2", "Zone 10"]);
+  });
+});
+
+describe("scene highlight and room", () => {
+  it("drops the highlight when a room light changed by hand after the scene", () => {
+    const hass = fakeHass();
+    const t = "2026-01-01T10:00:00.000Z";
+    hass.states["scene.den_movie"] = ent("scene.den_movie", t);
+    hass.states["scene.den_bright"] = ent("scene.den_bright", "2026-01-01T09:00:00.000Z");
+    hass.states["light.den_lamp"] = { ...hass.states["light.den_lamp"], last_changed: "2026-01-01T10:00:20.000Z" };
+    const group = ["scene.den_movie", "scene.den_bright"];
+    expect(sceneActive(hass, "scene.den_movie", group, ["light.den_lamp"])).toBe(true);
+    hass.states["light.den_lamp"] = { ...hass.states["light.den_lamp"], last_changed: "2026-01-01T12:00:00.000Z" };
+    expect(sceneActive(hass, "scene.den_movie", group, ["light.den_lamp"])).toBe(false);
+  });
+  it("finds a scene's room from its name when it has no area", () => {
+    const hass = fakeHass();
+    hass.states["scene.den_evening"] = ent("scene.den_evening", "unknown", { friendly_name: "den-evening" });
+    expect(sceneArea(hass, "scene.den_evening")).toBe("den");
   });
 });

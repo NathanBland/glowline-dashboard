@@ -172,7 +172,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
     const s = roomSummary(this.hass!, this._config.area, this._config);
     const { t, h } = this._climate(s);
     return html`<ha-card>
-      <div class="bn ${s.on.length ? "lit" : ""}" style="--rgb:${this._accent}">
+      <div class="bn ${s.on.length ? "lit" : ""}" style="--rgb:${this._accent};--ic:${s.on.length ? s.rgb.join(",") : this._accent}">
         <div class="bg"></div>
         <div class="bic"><ha-icon .icon=${this._icon}></ha-icon></div>
         <div class="tx"><div class="kick">Room</div><div class="nm">${this._name}</div></div>
@@ -366,12 +366,13 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         border-radius: 50%;
         display: grid;
         place-items: center;
-        background: rgba(var(--rgb), 0.92);
+        /* Lit rooms take their lights' color; dark rooms the accent. */
+        background: rgba(var(--ic, var(--rgb)), 0.92);
         color: #10131f;
-        box-shadow: 0 8px 22px -10px rgba(var(--rgb), 0.7);
+        box-shadow: 0 8px 22px -10px rgba(var(--ic, var(--rgb)), 0.7);
       }
       .bn.lit .bic {
-        box-shadow: 0 12px 34px -8px rgba(var(--rgb), 0.95);
+        box-shadow: 0 12px 34px -8px rgba(var(--ic, var(--rgb)), 0.95);
       }
       .bic ha-icon {
         --mdc-icon-size: 32px;
