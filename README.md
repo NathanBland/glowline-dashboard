@@ -98,7 +98,7 @@ HACS adds the resource `/hacsfiles/glowline-dashboard/glowline.js` for you.
    [latest release](https://github.com/NathanBland/glowline-dashboard/releases)
    and copy it to `/config/www/glowline/glowline.js`.
 2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**, enter the
-   URL `/local/glowline/glowline.js?v=0.1.0-beta.2` and choose **JavaScript module**.
+   URL `/local/glowline/glowline.js?v=0.1.0-beta.3` and choose **JavaScript module**.
    (The **Resources** tab appears once **Advanced mode** is on in your profile.)
    Change `?v=` whenever you update the file, so browsers fetch the new one.
 3. Reload the browser.
