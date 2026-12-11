@@ -3,7 +3,7 @@ import { tokens } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
 import { formEditor } from "../shared/editor";
 import { navigate, numeric, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { areaIcon, roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
+import { areaAccent, areaIcon, roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
 import { friendlyName } from "../shared/ha";
 
 export interface RoomConfig extends LovelaceCardConfig, RoomOverrides {
@@ -12,12 +12,10 @@ export interface RoomConfig extends LovelaceCardConfig, RoomOverrides {
   icon?: string;
   navigation_path?: string;
   variant?: "tile" | "banner";
-  /** Accent "r,g,b" for an unlit room's banner. */
+  /** The room's accent "r,g,b". Default: picked from the room's name. */
   accent?: string;
   confirm_hold?: boolean;
 }
-
-const DEFAULT_ACCENT = "120,140,170";
 
 export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
   static getConfigElement() {
@@ -97,6 +95,10 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
     return c.icon ?? (this.hass ? areaIcon(this.hass, c.area) : "mdi:sofa-outline");
   }
 
+  private get _accent(): string {
+    return this._config.accent ?? areaAccent(this.hass!, this._config.area);
+  }
+
   private _open = () => {
     const c = this._config;
     const path = c.navigation_path ?? (c.area ? c.area : undefined);
@@ -142,7 +144,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
       @keydown=${g.key}
       @contextmenu=${(e: Event) => e.preventDefault()}
     >
-      <div class="room ${n ? "lit" : ""}" style="--rgb:${s.rgb.join(",")};--f:${s.f.toFixed(3)}">
+      <div class="room ${n ? "lit" : ""}" style="--rgb:${s.rgb.join(",")};--f:${s.f.toFixed(3)};--acc:${this._accent}">
         <div class="glow"></div>
         <div class="top">
           <div class="ic"><ha-icon .icon=${this._icon}></ha-icon></div>
@@ -169,9 +171,8 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
   private _banner() {
     const s = roomSummary(this.hass!, this._config.area, this._config);
     const { t, h } = this._climate(s);
-    const rgb = s.on.length ? s.rgb.join(",") : (this._config.accent ?? DEFAULT_ACCENT);
     return html`<ha-card>
-      <div class="bn" style="--rgb:${rgb}">
+      <div class="bn ${s.on.length ? "lit" : ""}" style="--rgb:${this._accent}">
         <div class="bg"></div>
         <div class="bic"><ha-icon .icon=${this._icon}></ha-icon></div>
         <div class="tx"><div class="kick">Room</div><div class="nm">${this._name}</div></div>
@@ -244,7 +245,8 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         border-radius: 50%;
         display: grid;
         place-items: center;
-        background: color-mix(in srgb, var(--primary-text-color) 14%, transparent);
+        background: rgba(var(--acc), 0.85);
+        color: #10131f;
         transition: all 0.5s ease;
       }
       .room.lit .ic {
@@ -350,9 +352,12 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: radial-gradient(90% 140% at 0% 0%, rgba(var(--rgb), 0.28), transparent 60%);
+        background: linear-gradient(135deg, rgba(var(--rgb), 0.18), transparent 60%);
         transition: background 1s ease;
         animation: gl-breathe 7s ease-in-out infinite;
+      }
+      .bn.lit .bg {
+        background: radial-gradient(90% 140% at 0% 0%, rgba(var(--rgb), 0.34), transparent 65%);
       }
       .bic {
         grid-area: ic;
@@ -363,7 +368,10 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
         place-items: center;
         background: rgba(var(--rgb), 0.92);
         color: #10131f;
-        box-shadow: 0 12px 34px -8px rgba(var(--rgb), 0.9);
+        box-shadow: 0 8px 22px -10px rgba(var(--rgb), 0.7);
+      }
+      .bn.lit .bic {
+        box-shadow: 0 12px 34px -8px rgba(var(--rgb), 0.95);
       }
       .bic ha-icon {
         --mdc-icon-size: 32px;

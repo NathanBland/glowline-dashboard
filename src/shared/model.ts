@@ -91,21 +91,18 @@ export function temperatureOf(s?: HassEntity): number | undefined {
 
 // ── scenes ──────────────────────────────────────────────────────────────────
 
-const TWELVE_HOURS = 12 * 3600e3;
-
 const sceneTime = (s?: HassEntity): number => {
   const t = s ? Date.parse(s.state) : NaN;
   return Number.isNaN(t) ? 0 : t;
 };
 
 /**
- * A scene is active when it is the most recently activated scene in its group
- * and that activation is within the last 12 hours. A scene's state is the
- * timestamp of its last activation.
+ * A scene is active when it is the most recently activated scene in its group.
+ * A scene's state is the timestamp of its last activation.
  */
-export function sceneActive(hass: HomeAssistant, entityId: string, group: string[], now = Date.now()): boolean {
+export function sceneActive(hass: HomeAssistant, entityId: string, group: string[]): boolean {
   const mine = sceneTime(hass.states[entityId]);
-  if (!mine || now - mine >= TWELVE_HOURS) return false;
+  if (!mine) return false;
   return group.every((id) => id === entityId || sceneTime(hass.states[id]) <= mine);
 }
 
@@ -292,6 +289,8 @@ export function shortName(hass: HomeAssistant, id: string, areaId?: string): str
     const rest = name.slice(area.length).replace(/^\s*[-:–]?\s*/, "");
     if (rest) name = rest;
   }
+  // "Side garage door" → "Side garage".
+  if (id.startsWith("cover.")) name = name.replace(/^(.+\S)\s+door$/i, "$1");
   // "kitchen-evening" → "Kitchen evening".
   if (!name.includes(" ") && /[-_]/.test(name)) name = name.replace(/[-_]+/g, " ");
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -384,12 +383,42 @@ export function roomTemperatures(hass: HomeAssistant, ids: string[]): string[] {
   });
 }
 
-/** Light groups stand in for their members: count and show the group only. */
+/**
+ * Light groups stand in for their members. A group of groups ("all bedroom
+ * lights") is left out instead, so the smaller groups each count once.
+ */
 export function withoutGroupMembers(hass: HomeAssistant, lights: string[]): string[] {
-  const members = new Set<string>();
-  for (const id of lights) {
+  const membersOf = (id: string): string[] => {
     const m = hass.states[id]?.attributes.entity_id;
-    if (Array.isArray(m)) for (const x of m) if (x !== id) members.add(x);
-  }
-  return lights.filter((id) => !members.has(id));
+    return Array.isArray(m) ? m.filter((x: string) => x !== id) : [];
+  };
+  const groups = new Set(lights.filter((id) => membersOf(id).length));
+  const outer = new Set([...groups].filter((g) => membersOf(g).some((x) => groups.has(x))));
+  const members = new Set<string>();
+  for (const g of groups) if (!outer.has(g)) for (const x of membersOf(g)) members.add(x);
+  return lights.filter((id) => !outer.has(id) && !members.has(id));
+}
+
+// Accent "r,g,b" by room type, else from a palette by a hash of the area id.
+const ROOM_ACCENTS: [RegExp, string][] = [
+  [/living|lounge|family|den\b/i, "255,181,71"],
+  [/kitchen|dining/i, "255,122,89"],
+  [/bed|nursery|guest/i, "167,139,250"],
+  [/office|study|desk/i, "56,189,248"],
+  [/entry|hall|foyer|mudroom/i, "244,114,182"],
+  [/porch|front/i, "250,204,21"],
+  [/up|stairs/i, "74,222,128"],
+  [/garage|base|cellar|storage|pantry/i, "148,163,184"],
+  [/outside|outdoor|yard|garden|patio|deck/i, "45,212,191"],
+];
+const PALETTE = ["255,181,71", "255,122,89", "167,139,250", "56,189,248", "244,114,182", "250,204,21", "74,222,128", "45,212,191"];
+
+export function areaAccent(hass: HomeAssistant, areaId: string | undefined): string {
+  if (!areaId) return PALETTE[3];
+  const name = `${hass.areas?.[areaId]?.name ?? ""} ${areaId}`;
+  const hit = ROOM_ACCENTS.find(([re]) => re.test(name));
+  if (hit) return hit[1];
+  let h = 0;
+  for (const ch of areaId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
 }

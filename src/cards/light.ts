@@ -173,7 +173,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         width: 4px;
         height: 28px;
         border-radius: 2px;
-        background: var(--primary-text-color);
+        background: var(--gl-handle, #fff);
         box-shadow: -100vw 0 0 100vw var(--fill);
       }
       .slider::-moz-range-thumb {
@@ -181,7 +181,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         height: 28px;
         border: none;
         border-radius: 2px;
-        background: var(--primary-text-color);
+        background: var(--gl-handle, #fff);
         box-shadow: -100vw 0 0 100vw var(--fill);
       }
       /* Off: an empty bar, with no handle sliver at the left. */

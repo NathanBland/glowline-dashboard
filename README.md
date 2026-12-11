@@ -123,13 +123,26 @@ strategy:
   type: custom:glowline
   areas: [living_room, kitchen, den]   # order; default: all, by floor then name
   hidden_areas: [garage_attic]
-  favorites:                           # scenes, lights or anything else
+  favorites:                           # scenes, scripts, lights or anything else
     - scene.movie_night
-    - light.reading_lamp
+    - entity: light.reading_lamp
+      name: Reading                    # optional label and icon for any item
+  rooms:                               # optional, by area id
+    den:
+      accent: "125,180,255"            # default: picked from the room's name
+      scenes:                          # the room's scene row, in this order
+        - scene.den_movie
+        - entity: script.den_fan_on    # scripts work too
+          name: Fan on
+          icon: mdi:fan
+  cameras: [camera.front_porch]        # default: the first two found
   teams: [sensor.peaks, sensor.otters] # default: every TeamTracker sensor
   game_day: true
   weather_entity: weather.forecast_home
-  latency_entities: [sensor.internet_ping]
+  latency_entities:
+    - sensor.internet_ping
+    - entity: sensor.server_cpu
+      name: Server CPU
   media_players: [media_player.den_tv, media_player.all_speakers]  # default: picked for you
   hidden_entities: [light.closet]
 ```
@@ -137,6 +150,9 @@ strategy:
 Entities appear in a room when they, or their device, are assigned to that
 area. Hidden entities and diagnostic or configuration entities are left out,
 as are unavailable ones and areas with nothing to show.
+
+Every room has an accent color for its banner, icon and switcher chip. The
+newest scene in a room's row is highlighted.
 
 Without `media_players`, Now playing shows the best player in each room:
 anything playing, then TVs, speaker groups and speakers. Browser sessions,
@@ -197,7 +213,7 @@ volume: true
 ```
 
 ```yaml
-type: custom:glowline-graph-card    # smooth 24 h lines from the recorder
+type: custom:glowline-graph-card    # smooth 24 h lines; hover for each value
 name: Temperatures · 24 h
 hours_to_show: 24
 entities:

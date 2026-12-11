@@ -37,6 +37,8 @@ export function graphEntities(config: GraphConfig): (GraphEntity & { color: stri
 
 export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
   @state() private _samples: Record<string, Sample[]> = {};
+  /** Bucket under the pointer, while hovering. */
+  @state() private _hover?: number;
   private _fetchedAt = 0;
   private _timer?: number;
 
@@ -105,6 +107,12 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
     this._samples = out;
   }
 
+  private _move(e: PointerEvent, count: number) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    this._hover = Math.round(f * (count - 1));
+  }
+
   private _current(e: GraphEntity): number | undefined {
     const s = this.hass!.states[e.entity];
     if (!s) return undefined;
@@ -139,8 +147,10 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
     const second = list.map((e) => e.y_axis === "secondary" || (e.y_axis === undefined && this._unit(e) !== unit0));
     const primary = series.filter((_s, i) => !second[i]);
     const secondary = series.filter((_s, i) => second[i]);
-    const r1 = extent(primary);
-    const r2 = extent(secondary);
+    // Latency and percentages read best from zero.
+    const zero = (i: number) => ["ms", "%", "s"].includes(this._unit(list[i]));
+    const r1 = extent(primary, 0.12, list.some((_e, i) => !second[i] && zero(i)) && list.every((_e, i) => second[i] || zero(i)));
+    const r2 = extent(secondary, 0.12, list.some((_e, i) => second[i]) && list.every((_e, i) => !second[i] || zero(i)));
     const first = list[0];
     const value = this._current(first);
     const shown = value === undefined ? "–" : String(Math.round(value * 100) / 100);
@@ -153,11 +163,21 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
       const area = line ? `${line} L${pts[pts.length - 1][0]},${H} L${pts[0][0]},${H} Z` : "";
       return { line, area };
     });
+    const hi = this._hover;
+    const hx = hi === undefined ? 0 : (hi / (count - 1)) * W;
+    const fmt = (v: number | undefined, i: number) => (v === undefined ? "–" : `${Math.round(v * 10) / 10} ${this._unit(list[i])}`.trim());
+    const tipTime = hi === undefined ? "" : new Date(start + (hi / (count - 1)) * (end - start)).toLocaleTimeString(this.hass.locale?.language, { hour: "numeric", minute: "2-digit" });
+    const range = (i: number) => (second[i] ? r2 : r1);
+    const dotY = (v: number | undefined, i: number) => {
+      const r = range(i);
+      return v === undefined || !r ? undefined : 3 + (H - 6) - ((v - r[0]) / (r[1] - r[0])) * (H - 6);
+    };
     return html`<ha-card class="clickable" @click=${() => moreInfo(this, first.entity)}>
       <div class="hd">
         ${c.name ? html`<div class="name ellipsis">${c.name}</div>` : nothing}
         <div class="val"><span>${shown}</span><small>${this._unit(first)}</small></div>
       </div>
+      <div class="plotwrap" @pointermove=${(e: PointerEvent) => this._move(e, count)} @pointerleave=${() => (this._hover = undefined)}>
       <svg class="plot" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px" aria-hidden="true">
         <defs>
           ${list.map(
@@ -167,7 +187,21 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         </defs>
         ${paths.map((p, i) => (p.area ? svg`<path d=${p.area} fill="url(#g${i})"></path>` : nothing))}
         ${paths.map((p, i) => (p.line ? svg`<path class="ln" d=${p.line} stroke=${list[i].color}></path>` : nothing))}
+        ${hi !== undefined ? svg`<line class="cur" x1=${hx} x2=${hx} y1="0" y2=${H}></line>` : nothing}
       </svg>
+      ${hi !== undefined
+        ? html`${series.map((vals, i) => {
+              const y = dotY(vals[hi], i);
+              return y === undefined ? nothing : html`<i class="dot" style="left:${(hx / W) * 100}%;top:${y}px;background:${list[i].color}"></i>`;
+            })}
+            <div class="tip ${hx > W / 2 ? "left" : ""}" style="left:${(hx / W) * 100}%">
+              <div class="tt">${tipTime}</div>
+              ${list.map(
+                (e, i) => html`<div><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}<b>${fmt(series[i][hi], i)}</b></div>`,
+              )}
+            </div>`
+        : nothing}
+      </div>
       ${list.length > 1
         ? html`<div class="lg">
             ${list.map((e) => html`<span><i style="background:${e.color}"></i>${e.name ?? friendlyName(this.hass!, e.entity)}</span>`)}
@@ -229,11 +263,61 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         height: 8px;
         border-radius: 50%;
       }
-      .plot {
+      .plotwrap {
         order: 3;
+        position: relative;
+        margin-top: auto;
+        touch-action: pan-y;
+      }
+      .plot {
         display: block;
         width: 100%;
-        margin-top: auto;
+      }
+      .cur {
+        stroke: color-mix(in srgb, var(--primary-text-color) 35%, transparent);
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+      }
+      .dot {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+        pointer-events: none;
+      }
+      .tip {
+        position: absolute;
+        top: 4px;
+        transform: translateX(10px);
+        padding: 6px 9px;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--card-background-color, #fff) 92%, transparent);
+        box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.35);
+        font-size: 11px;
+        line-height: 1.5;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .tip.left {
+        transform: translateX(calc(-100% - 10px));
+      }
+      .tip .tt {
+        color: var(--gl-muted);
+      }
+      .tip i {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        margin-right: 6px;
+      }
+      .tip b {
+        margin-left: 10px;
+        float: right;
+        font-variant-numeric: tabular-nums;
       }
       .ln {
         fill: none;
@@ -243,7 +327,7 @@ export class GlowlineGraphCard extends GlowlineCard<GraphConfig> {
         vector-effect: non-scaling-stroke;
       }
       @media (prefers-reduced-motion: no-preference) {
-        .plot {
+        .plotwrap {
           animation: gl-rise 0.8s ease-out;
         }
         @keyframes gl-rise {

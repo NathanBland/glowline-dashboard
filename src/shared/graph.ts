@@ -36,18 +36,25 @@ export function bucketize(samples: Sample[], start: number, end: number, count: 
   return out;
 }
 
-/** Min and max of the defined values, padded so lines don't touch the edges. */
-export function extent(series: (number | undefined)[][], pad = 0.12): [number, number] | undefined {
+/**
+ * Min and max of the defined values, padded so lines don't touch the edges.
+ * The range spans at least a tenth of the values' size, so a 0.3° wobble in a
+ * 70° room doesn't fill the card. With fromZero (ms, %), it starts at 0.
+ */
+export function extent(series: (number | undefined)[][], pad = 0.12, fromZero = false): [number, number] | undefined {
   const vals = series.flat().filter((v): v is number => v !== undefined);
   if (!vals.length) return undefined;
   let lo = Math.min(...vals);
   let hi = Math.max(...vals);
-  if (hi === lo) {
-    lo -= 1;
-    hi += 1;
+  if (fromZero && lo >= 0) lo = 0;
+  const min = Math.max(1, Math.abs((hi + lo) / 2) * 0.1);
+  if (hi - lo < min) {
+    const mid = (hi + lo) / 2;
+    lo = fromZero && lo === 0 ? 0 : mid - min / 2;
+    hi = fromZero && lo === 0 ? Math.max(hi, min) : mid + min / 2;
   }
   const p = (hi - lo) * pad;
-  return [lo - p, hi + p];
+  return [fromZero && lo === 0 ? 0 : lo - p, hi + p];
 }
 
 /**

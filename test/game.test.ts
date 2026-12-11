@@ -16,8 +16,9 @@ describe("kickoffLabel", () => {
 
 describe("startsSoon", () => {
   const now = new Date(2026, 0, 5, 17);
-  it("is true within 3 hours of a PRE game", () => {
-    expect(startsSoon("PRE", new Date(2026, 0, 5, 19), now)).toBe(true);
+  it("is true within an hour of a PRE game", () => {
+    expect(startsSoon("PRE", new Date(2026, 0, 5, 17, 45), now)).toBe(true);
+    expect(startsSoon("PRE", new Date(2026, 0, 5, 19), now)).toBe(false);
     expect(startsSoon("PRE", new Date(2026, 0, 5, 21), now)).toBe(false);
     expect(startsSoon("IN", new Date(2026, 0, 5, 19), now)).toBe(false);
     expect(startsSoon("PRE", undefined, now)).toBe(false);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
-import { areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive, temperatureOf } from "../src/shared/model";
+import { areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
+  areaAccent, temperatureOf } from "../src/shared/model";
 import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
 
@@ -55,15 +56,24 @@ describe("helpers", () => {
 });
 
 describe("sceneActive", () => {
-  const now = Date.parse("2026-01-01T20:00:00Z");
   const group = ["scene.den_movie", "scene.den_bright"];
-  it("marks the newest scene in its group within 12 hours", () => {
+  it("marks the newest scene in its group, however old", () => {
     const hass = fakeHass();
-    expect(sceneActive(hass, "scene.den_movie", group, now)).toBe(true);
-    expect(sceneActive(hass, "scene.den_bright", group, now)).toBe(false);
+    expect(sceneActive(hass, "scene.den_movie", group)).toBe(true);
+    expect(sceneActive(hass, "scene.den_bright", group)).toBe(false);
   });
-  it("expires after 12 hours", () => {
-    expect(sceneActive(fakeHass(), "scene.den_movie", group, now + 13 * 3600e3)).toBe(false);
+  it("marks nothing when no scene has run", () => {
+    const hass = fakeHass();
+    for (const id of group) hass.states[id] = { ...hass.states[id], state: "unknown" };
+    expect(sceneActive(hass, "scene.den_movie", group)).toBe(false);
+  });
+});
+
+describe("areaAccent", () => {
+  it("picks a color by room type, else a stable palette color", () => {
+    const hass = fakeHass();
+    expect(areaAccent(hass, "bedroom")).toBe("167,139,250");
+    expect(areaAccent(hass, "zz_unknown")).toBe(areaAccent(hass, "zz_unknown"));
   });
 });
 
@@ -166,6 +176,12 @@ describe("room-level picks", () => {
     const hass = fakeHass();
     hass.states["light.den_all"] = ent("light.den_all", "on", { entity_id: ["light.den_lamp", "light.den_strip"] });
     expect(withoutGroupMembers(hass, ["light.den_all", "light.den_lamp", "light.den_strip", "light.attic_bulb"])).toEqual(["light.den_all", "light.attic_bulb"]);
+  });
+  it("counts the smaller groups when a group holds groups", () => {
+    const hass = fakeHass();
+    hass.states["light.den_pair"] = ent("light.den_pair", "off", { entity_id: ["light.den_lamp", "light.den_strip"] });
+    hass.states["light.den_every"] = ent("light.den_every", "off", { entity_id: ["light.den_pair", "light.attic_bulb"] });
+    expect(withoutGroupMembers(hass, ["light.den_every", "light.den_pair", "light.den_lamp", "light.den_strip", "light.attic_bulb"])).toEqual(["light.den_pair", "light.attic_bulb"]);
   });
 });
 

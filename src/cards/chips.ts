@@ -12,7 +12,7 @@ import {
   type HomeAssistant,
   type LovelaceCardConfig,
 } from "../shared/ha";
-import { areaIcon, byDomain, doorLocks, shortName, garageDoors, lightsOn, primaryClimate, roomPlayers, temperatureOf } from "../shared/model";
+import { areaAccent, areaIcon, byDomain, doorLocks, shortName, garageDoors, lightsOn, primaryClimate, roomPlayers, temperatureOf } from "../shared/model";
 
 export type ChipType =
   | "people"
@@ -35,6 +35,8 @@ export interface ChipConfig {
   name?: string;
   icon?: string;
   path?: string;
+  /** Accent "r,g,b" for an area chip when its page is open. */
+  accent?: string;
 }
 
 export interface ChipsConfig extends LovelaceCardConfig {
@@ -49,6 +51,8 @@ export interface ChipView {
   color?: string;
   alert?: boolean;
   active?: boolean;
+  /** "r,g,b" for the active chip; default: the theme's primary color. */
+  accent?: string;
   tap?: () => void;
 }
 
@@ -152,7 +156,11 @@ export function buildChips(
         out.push({
           key,
           icon: c.icon ?? (playing.length ? "mdi:play-circle" : "mdi:television-play"),
-          text: c.name ?? (s.attributes.media_title ?? s.attributes.app_name ?? `${shortName(hass, id)} on`),
+          text:
+            c.name ??
+            s.attributes.media_title ??
+            s.attributes.app_name ??
+            (s.attributes.device_class === "tv" || /\btv\b/i.test(shortName(hass, id)) ? "TV on" : `${shortName(hass, id)} on`),
           color: "var(--gl-purple)",
           tap: () => open(id),
         });
@@ -234,6 +242,7 @@ export function buildChips(
           icon: c.icon ?? areaIcon(hass, c.area, "mdi:texture-box"),
           text: c.name ?? area!.name,
           active: !!path && location.pathname.endsWith(`/${path.replace(/^\//, "")}`),
+          accent: c.accent ?? (c.area ? areaAccent(hass, c.area) : undefined),
           tap: () => go(path),
         });
         break;
@@ -289,6 +298,7 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
           @click=${c.tap}
           ?disabled=${!c.tap}
           aria-current=${c.active ? "page" : "false"}
+          style=${c.accent ? `--acc:${c.accent}` : ""}
         >
           <ha-icon .icon=${c.icon} style=${c.color ? `color:${c.color}` : ""}></ha-icon><span>${c.text}</span>
         </button>`,
@@ -351,6 +361,13 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
       .chip.active {
         background: color-mix(in srgb, var(--gl-primary) 22%, var(--gl-card));
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-primary) 70%, transparent);
+      }
+      .chip.active[style*="--acc"] {
+        background: color-mix(in srgb, rgb(var(--acc)) 24%, var(--gl-card));
+        box-shadow: inset 0 0 0 1px rgba(var(--acc), 0.75);
+      }
+      .chip.active[style*="--acc"] ha-icon {
+        color: rgb(var(--acc));
       }
       .chip:focus-visible {
         outline: 2px solid var(--gl-primary);

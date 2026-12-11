@@ -21,11 +21,11 @@ export function kickoffLabel(date: Date, now: Date, time: (d: Date) => string, l
   return `${date.toLocaleDateString(locale, { month: "short", day: "numeric" })} · ${t}`;
 }
 
-/** True in the 3 hours before kickoff (and the first hour after, until the sensor flips to IN). */
+/** True in the hour before kickoff (and the first hour after, until the sensor flips to IN). */
 export function startsSoon(state: string, date: Date | undefined, now: Date): boolean {
   if (state !== "PRE" || !date) return false;
   const hours = (date.getTime() - now.getTime()) / 36e5;
-  return hours < 3 && hours > -1;
+  return hours <= 1 && hours > -1;
 }
 
 /**

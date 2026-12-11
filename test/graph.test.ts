@@ -37,7 +37,12 @@ describe("graph helpers", () => {
 
   it("pads the range and handles flat lines", () => {
     expect(extent([[10, 20]], 0.1)).toEqual([9, 21]);
-    expect(extent([[5, 5]], 0)).toEqual([4, 6]);
+    expect(extent([[5, 5]], 0)).toEqual([4.5, 5.5]);
+    // A 0.4° wobble in a 70° room spans at least 7°.
+    const [lo, hi] = extent([[70, 70.4]], 0)!;
+    expect(hi - lo).toBeCloseTo(7.02, 1);
+    // Latency starts at zero.
+    expect(extent([[11, 15]], 0, true)).toEqual([0, 15]);
     expect(extent([[undefined]])).toBeUndefined();
   });
 

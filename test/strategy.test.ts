@@ -117,3 +117,30 @@ describe("game dedupe keeps last 3", () => {
     expect(uniqueGames(hass, ["sensor.team_tracker", "sensor.peaks"])).toEqual(["sensor.peaks"]);
   });
 });
+
+describe("per-item names and room settings", () => {
+  const flat = (cards: any[]): any[] => cards.flatMap((c) => [c, ...(c.cards ? flat(c.cards) : [])]);
+  it("uses favorite names and icons from the config", () => {
+    const hass = fakeHass();
+    const v = buildHomeView(hass, { ...cfg, favorites: [{ entity: "scene.den_movie", name: "Movie" }, { entity: "light.den_lamp", name: "Lamp" }] });
+    const cards = flat(v.sections.flatMap((s) => s.cards));
+    expect(cards.find((c) => c.entity === "scene.den_movie")).toMatchObject({ type: "custom:glowline-scene-card", name: "Movie" });
+    expect(cards.find((c) => c.type === "custom:glowline-light-card" && c.entity === "light.den_lamp")).toMatchObject({ name: "Lamp" });
+  });
+  it("a room's scene row follows the config order and takes scripts", () => {
+    const hass = fakeHass();
+    hass.states["script.den_fan_on"] = ent("script.den_fan_on", "off", { friendly_name: "Den fan on" });
+    const v = buildAreaView(hass, { ...cfg, rooms: { den: { accent: "1,2,3", scenes: ["scene.den_bright", { entity: "script.den_fan_on", name: "Fan on", icon: "mdi:fan" }, "scene.den_movie"] } } }, "den");
+    const top = flat(v.sections[0].cards);
+    const scenes = top.filter((c) => c.type === "custom:glowline-scene-card");
+    expect(scenes.map((c) => c.entity)).toEqual(["scene.den_bright", "script.den_fan_on", "scene.den_movie"]);
+    expect(scenes[1]).toMatchObject({ name: "Fan on", icon: "mdi:fan" });
+    expect(scenes[0].group).toEqual(["scene.den_bright", "scene.den_movie"]);
+    expect(top.find((c) => c.variant === "banner")).toMatchObject({ accent: "1,2,3" });
+  });
+  it("shows only the configured cameras", () => {
+    const hass = fakeHass();
+    const v = buildHomeView(hass, { ...cfg, cameras: [] });
+    expect(types(v.sections.flatMap((s) => s.cards))).not.toContain("picture-entity");
+  });
+});
