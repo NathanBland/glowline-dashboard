@@ -1,6 +1,7 @@
 import { html, css, nothing, type PropertyValues } from "lit";
 import { state } from "lit/decorators.js";
 import { GlowlineCard } from "../shared/base";
+import { formEditor } from "../shared/editor";
 import { cardHelpers, registerCard, type LovelaceCardConfig } from "../shared/ha";
 import { tokens } from "../shared/styles";
 
@@ -18,8 +19,15 @@ export class GlowlineCameraCard extends GlowlineCard<CameraConfig> {
   @state() private _inner?: HTMLElement;
   private _built?: string;
 
+  static getConfigElement() {
+    return formEditor([
+      { name: "entity", label: "Camera", required: true, selector: { entity: { domain: "camera" } } },
+      { name: "badge", label: "Badge text", helper: "Shown in the corner; leave empty for CAMERA.", selector: { text: {} } },
+    ]);
+  }
+
   static getStubConfig(hass: { states: Record<string, unknown> }) {
-    return { entity: Object.keys(hass.states).find((id) => id.startsWith("camera.")) ?? "camera.example" };
+    return { type: "custom:glowline-camera-card", entity: Object.keys(hass.states).find((id) => id.startsWith("camera.")) ?? "camera.example" };
   }
 
   protected validate(config: CameraConfig) {

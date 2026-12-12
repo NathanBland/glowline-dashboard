@@ -2,6 +2,7 @@ import { html, css, nothing, type PropertyValues } from "lit";
 import { tokens } from "../shared/styles";
 import { state } from "lit/decorators.js";
 import { GlowlineCard } from "../shared/base";
+import { GlowlineGridEditor } from "../shared/grid-editor";
 import { cardHelpers, registerCard, type LovelaceCardConfig } from "../shared/ha";
 
 export interface GridConfig extends LovelaceCardConfig {
@@ -26,6 +27,14 @@ export class GlowlineGridCard extends GlowlineCard<GridConfig> {
 
   @state() private _cards: HTMLElement[] = [];
   private _built?: string;
+
+  static getConfigElement() {
+    return document.createElement(GlowlineGridEditor.tag);
+  }
+
+  static getStubConfig() {
+    return { type: "custom:glowline-grid-card", title: "Section", cards: [] };
+  }
 
   protected validate(config: GridConfig) {
     if (!Array.isArray(config.cards)) throw new Error("Set cards to a list of cards.");
