@@ -11,7 +11,7 @@ describe("form editor entity lists", () => {
   const config = {
     favorites: [{ entity: "scene.den_movie", name: "Movie", icon: "mdi:movie" }, "light.den_lamp"],
     alerts: [{ entity: "binary_sensor.den_door", name: "Door" }],
-    weather_entity: "weather.home",
+    weather_entity: "weather.summit",
     rooms: { den: { icon: "mdi:sofa" } },
   };
 
