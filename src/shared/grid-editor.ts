@@ -51,6 +51,11 @@ export class GlowlineGridEditor extends LitElement {
     await customElements.whenDefined("hui-vertical-stack-card");
     const stack = await (customElements.get("hui-vertical-stack-card") as any).getConfigElement();
     stack.setConfig(this._stackConfig());
+    // The stack editor has its own title field; the form above already has one.
+    const hide = new CSSStyleSheet();
+    hide.replaceSync("ha-form { display: none; }");
+    if (stack.shadowRoot) stack.shadowRoot.adoptedStyleSheets = [...stack.shadowRoot.adoptedStyleSheets, hide];
+    else stack.updateComplete?.then(() => stack.shadowRoot && (stack.shadowRoot.adoptedStyleSheets = [...stack.shadowRoot.adoptedStyleSheets, hide]));
     stack.addEventListener("config-changed", (ev: CustomEvent) => {
       ev.stopPropagation();
       this._emit({ ...this._config, cards: ev.detail.config.cards ?? [] });
