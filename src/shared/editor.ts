@@ -36,7 +36,7 @@ export class GlowlineFormEditor extends LitElement {
     if (!this.hass || !this._ready) return nothing;
     return html`<ha-form
       .hass=${this.hass}
-      .data=${this._config}
+      .data=${toFormData(this._config, this.schema)}
       .schema=${this.schema}
       .computeLabel=${(f: FormField) => f.label ?? f.name}
       .computeHelper=${(f: FormField) => f.helper}
@@ -46,7 +46,7 @@ export class GlowlineFormEditor extends LitElement {
 
   private _changed(ev: CustomEvent): void {
     ev.stopPropagation();
-    const config = { ...ev.detail.value };
+    const config = fromFormData(ev.detail.value, this._config, this.schema);
     for (const key of Object.keys(config)) {
       if (config[key] === "" || config[key] === undefined) delete config[key];
     }
@@ -59,6 +59,43 @@ export class GlowlineFormEditor extends LitElement {
       display: block;
     }
   `;
+}
+
+/** Names of the fields that pick several entities, at any depth of the schema. */
+function entityListFields(schema: FormField[], out = new Set<string>()): Set<string> {
+  for (const f of schema) {
+    if (f.schema) entityListFields(f.schema, out);
+    else if (f.selector?.entity?.multiple) out.add(f.name);
+  }
+  return out;
+}
+
+type Entry = string | { entity?: string; [key: string]: unknown };
+const entityOf = (x: Entry) => (typeof x === "string" ? x : x?.entity);
+
+/**
+ * Lists such as favorites may hold objects ({ entity, name, icon }), which
+ * the entity picker can't show. Give the picker the entity ids...
+ */
+export function toFormData(config: Record<string, any>, schema: FormField[]): Record<string, any> {
+  const data = { ...config };
+  for (const name of entityListFields(schema)) {
+    if (Array.isArray(data[name])) data[name] = (data[name] as Entry[]).map(entityOf).filter((id) => typeof id === "string");
+  }
+  return data;
+}
+
+/** ...and on a change, put back the objects whose entity is still picked. */
+export function fromFormData(value: Record<string, any>, previous: Record<string, any>, schema: FormField[]): Record<string, any> {
+  const config = { ...value };
+  for (const name of entityListFields(schema)) {
+    const ids = config[name];
+    const before = previous[name];
+    if (!Array.isArray(ids) || !Array.isArray(before)) continue;
+    const kept = new Map((before as Entry[]).filter((x) => typeof x === "object").map((x) => [entityOf(x), x] as const));
+    config[name] = ids.map((id: string) => kept.get(id) ?? id);
+  }
+  return config;
 }
 
 if (!customElements.get("glowline-form-editor")) customElements.define("glowline-form-editor", GlowlineFormEditor);
