@@ -30,27 +30,20 @@ export class GlowlineDashboardStrategy extends HTMLElement {
 
   static async getConfigElement() {
     return formEditor([
-      { name: "areas", label: "Areas, in order (default: all areas)", selector: { area: { multiple: true } } },
-      { name: "hidden_areas", label: "Hide these areas", selector: { area: { multiple: true } } },
-      { name: "favorites", label: "Favorites (scenes, lights, anything)", selector: { entity: { multiple: true } } },
-      {
-        name: "teams",
-        label: "Teams (TeamTracker sensors; default: all)",
-        selector: { entity: { multiple: true, domain: "sensor", integration: "teamtracker" } },
-      },
-      { name: "game_day", label: "Show the game day section", selector: { boolean: {} } },
-      {
-        name: "section_order",
-        label: "Home sections to show first, in order",
-        helper: "Drag to reorder. Sections you leave out follow in the default order.",
-        selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
-      },
-      { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "list", options: SECTION_OPTIONS } } },
       {
         type: "expandable",
         name: "",
-        title: "Order inside Home sections",
+        title: "Home layout: section, chip and card order",
+        icon: "mdi:sort",
+        expanded: true,
         schema: [
+          {
+            name: "section_order",
+            label: "Home sections to show first, in order",
+            helper: "Drag to reorder. Sections you leave out follow in the default order.",
+            selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
+          },
+          { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "list", options: SECTION_OPTIONS } } },
           {
             name: "chip_order",
             label: "Status chips to show first, in order",
@@ -86,12 +79,38 @@ export class GlowlineDashboardStrategy extends HTMLElement {
           },
         ],
       },
-      ACTIVE_COLOR_FIELD,
-      { name: "weather_entity", label: "Weather", selector: { entity: { domain: "weather" } } },
-      { name: "latency_entities", label: "Network latency sensors", selector: { entity: { multiple: true, domain: "sensor" } } },
-      { name: "hidden_entities", label: "Hide these entities", selector: { entity: { multiple: true } } },
+      {
+        type: "expandable",
+        name: "",
+        title: "Rooms",
+        icon: "mdi:floor-plan",
+        schema: [
+          { name: "areas", label: "Areas, in order (default: all areas)", selector: { area: { multiple: true } } },
+          { name: "hidden_areas", label: "Hide these areas", selector: { area: { multiple: true } } },
+        ],
+      },
+      {
+        type: "expandable",
+        name: "",
+        title: "Favorites and content",
+        icon: "mdi:star-outline",
+        schema: [
+          { name: "favorites", label: "Favorites (scenes, lights, anything)", selector: { entity: { multiple: true } } },
+          { name: "weather_entity", label: "Weather", selector: { entity: { domain: "weather" } } },
+          {
+            name: "teams",
+            label: "Teams (TeamTracker sensors; default: all)",
+            selector: { entity: { multiple: true, domain: "sensor", integration: "teamtracker" } },
+          },
+          { name: "game_day", label: "Show the game day section", selector: { boolean: {} } },
+          { name: "latency_entities", label: "Network latency sensors", selector: { entity: { multiple: true, domain: "sensor" } } },
+          { name: "hidden_entities", label: "Hide these entities", selector: { entity: { multiple: true } } },
+        ],
+      },
+      { type: "expandable", name: "", title: "Look", icon: "mdi:palette-outline", schema: [ACTIVE_COLOR_FIELD] },
     ]);
   }
+
 }
 
 /** View strategy: builds one Glowline view (home or an area) on demand. */
