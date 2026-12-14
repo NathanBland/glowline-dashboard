@@ -275,6 +275,50 @@ sections (Climate, Security, Now playing, Around the house) fill in beside
 Rooms, so `section_order` decides which come first rather than an exact grid.
 Rooms follow **Areas, in order** (`areas`) and favorites follow their list.
 
+### Add your own cards and entities
+
+Each Home section can take entities and cards of your own, after the ones
+Glowline picks; they stay put as the rest updates. In the settings pop-up,
+open **Your own cards and entities**:
+
+- **Entities to add to each section:** pick entities for the Greeting
+  section, Rooms and favorites, Climate, Security, Now playing or Around the
+  house. A light becomes a Glowline light card, a scene or script a scene
+  card, anything else a tile.
+- **Cards to add to each section (YAML):** any card, including other custom
+  cards.
+- **Sections of your own (YAML):** a new section with a title, icon, width
+  and your entities and cards.
+
+```yaml
+strategy:
+  type: custom:glowline
+  extra_entities:
+    security: [lock.shed, binary_sensor.back_gate]
+    around:
+      - entity: switch.sprinklers
+        name: Sprinklers
+  extra_cards:
+    climate:
+      - type: custom:glowline-graph-card
+        name: Attic humidity
+        entities: [sensor.attic_humidity]
+  custom_sections:
+    - title: Garden
+      icon: mdi:flower
+      column_span: 2                 # 1 to 4 columns on a wide screen
+      entities: [light.garden_path, sensor.soil_moisture]
+      cards:
+        - type: markdown
+          content: Water on Tuesdays.
+  section_order: [custom_1, hero]    # your sections are custom_1, custom_2, ... (or set id:)
+  card_order:
+    security: [lock.shed]            # your entities can go first too
+```
+
+A section Glowline left out because it found nothing for it, such as Now
+playing with no players, appears once you add something to it.
+
 To change a view by hand instead, use **⋮ → Take control** in the same
 pop-up. That copies the generated cards into a normal dashboard you can edit,
 and stops the automatic updates.

@@ -4,7 +4,7 @@ import { buildDashboardStubs, buildView, HOME_CHIP_LABELS, HOME_CHIPS, HOME_SECT
 
 const SECTION_OPTIONS = HOME_SECTIONS.map((value) => ({ value, label: HOME_SECTION_LABELS[value] }));
 const CHIP_OPTIONS = HOME_CHIPS.map((value) => ({ value, label: HOME_CHIP_LABELS[value] }));
-const firstIn = (name: string, label: string) => ({
+const entityList = (name: string, label: string) => ({
   name,
   label,
   selector: { entity: { multiple: true, reorder: true } },
@@ -41,9 +41,9 @@ export class GlowlineDashboardStrategy extends HTMLElement {
             name: "section_order",
             label: "Home sections to show first, in order",
             helper: "Drag to reorder. Sections you leave out follow in the default order.",
-            selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
+            selector: { select: { multiple: true, reorder: true, mode: "list", custom_value: true, options: SECTION_OPTIONS } },
           },
-          { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "dropdown", options: SECTION_OPTIONS } } },
+          { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "dropdown", custom_value: true, options: SECTION_OPTIONS } } },
           {
             name: "chip_order",
             label: "Status chips to show first, in order",
@@ -71,11 +71,45 @@ export class GlowlineDashboardStrategy extends HTMLElement {
                   },
                 },
               },
-              firstIn("climate", "Climate"),
-              firstIn("security", "Security"),
-              firstIn("media", "Now playing"),
-              firstIn("around", "Around the house"),
+              entityList("climate", "Climate"),
+              entityList("security", "Security"),
+              entityList("media", "Now playing"),
+              entityList("around", "Around the house"),
             ],
+          },
+        ],
+      },
+      {
+        type: "expandable",
+        name: "",
+        title: "Your own cards and entities",
+        icon: "mdi:card-plus-outline",
+        schema: [
+          {
+            name: "extra_entities",
+            type: "expandable",
+            title: "Entities to add to each section",
+            flatten: false,
+            schema: [
+              entityList("hero", "Greeting section"),
+              entityList("rooms", "Rooms and favorites"),
+              entityList("climate", "Climate"),
+              entityList("security", "Security"),
+              entityList("media", "Now playing"),
+              entityList("around", "Around the house"),
+            ],
+          },
+          {
+            name: "extra_cards",
+            label: "Cards to add to each section (YAML)",
+            helper: "Any card, by section: climate:, security:, media:, around:, rooms:, hero:. Each takes a list of cards.",
+            selector: { object: {} },
+          },
+          {
+            name: "custom_sections",
+            label: "Sections of your own (YAML)",
+            helper: "A list; each has title, icon, column_span (1 to 4), entities and cards. Order them with section_order by id: custom_1, custom_2, ...",
+            selector: { object: {} },
           },
         ],
       },

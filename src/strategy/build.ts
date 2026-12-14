@@ -87,9 +87,9 @@ export interface GlowlineStrategyConfig {
   /** Set false to leave out the game day section. */
   game_day?: boolean;
   /** Home's sections to show first, in this order; the rest follow in the default order. */
-  section_order?: HomeSection[];
+  section_order?: (HomeSection | string)[];
   /** Home's sections to leave out. */
-  hidden_sections?: HomeSection[];
+  hidden_sections?: (HomeSection | string)[];
   /** Status chips to show first, in this order; the rest follow in the default order. */
   chip_order?: HomeChip[];
   /** Status chips to leave out. */
@@ -99,13 +99,38 @@ export interface GlowlineStrategyConfig {
    * section's graph; in hero, "greeting" and "chips". The rest keep their order.
    */
   card_order?: Partial<Record<OrderableSection, string[]>>;
+  /** Your own entities to add to a Home section, after its own cards. */
+  extra_entities?: Partial<Record<HomeSection, EntityItem[]>>;
+  /** Your own cards (any card config) to add to a Home section, after its own cards. */
+  extra_cards?: Partial<Record<HomeSection, Card[]>>;
+  /** Sections of your own on Home. section_order knows them by id (default: custom_1, custom_2, ...). */
+  custom_sections?: CustomSection[];
   /** Glow for lights on in white or with no color. Default: white (dark theme), yellow (light theme). */
   active_color?: ColorSetting;
+}
+
+export interface CustomSection {
+  id?: string;
+  title?: string;
+  icon?: string;
+  /** Columns on a wide screen, 1 to 4 (default 1). */
+  column_span?: number;
+  entities?: EntityItem[];
+  cards?: Card[];
 }
 
 /** Home's sections, in the default order. */
 export const HOME_SECTIONS = ["hero", "rooms", "game_day", "climate", "security", "media", "around"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+const SECTION_LOOK: Record<HomeSection, { icon?: string; span: number }> = {
+  hero: { span: 4 },
+  rooms: { icon: "mdi:floor-plan", span: 2 },
+  game_day: { icon: "mdi:trophy-outline", span: 4 },
+  climate: { icon: "mdi:thermostat", span: 1 },
+  security: { icon: "mdi:shield-home-outline", span: 1 },
+  media: { icon: "mdi:play-circle-outline", span: 1 },
+  around: { icon: "mdi:home-variant-outline", span: 1 },
+};
 export const HOME_CHIPS = ["people", "lock", "garage", "lights", "climate", "media", "vacuum", "printer", "latency"] as const;
 export type HomeChip = (typeof HOME_CHIPS)[number];
 export const HOME_CHIP_LABELS: Record<HomeChip, string> = {
@@ -150,7 +175,7 @@ interface Section {
   column_span?: number;
   cards: Card[];
   /** Which Home section this is, for section_order; removed before the view is returned. */
-  id?: HomeSection;
+  id?: string;
 }
 export interface View {
   title: string;
@@ -546,7 +571,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     max_columns: 4,
     dense_section_placement: true,
     top_margin: false,
-    sections: withActiveColor(orderSections(orderCards(sections, config), config), config.active_color),
+    sections: withActiveColor(orderSections(orderCards(addYourOwn(hass, config, sections), config), config), config.active_color),
   };
 }
 
@@ -671,6 +696,42 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
   };
 }
 
+/** One card per entity you add: Glowline light and scene cards, tiles for the rest. */
+function ownEntityCards(hass: HomeAssistant, config: GlowlineStrategyConfig, list: EntityItem[] | undefined): Card[] {
+  const half = { grid_options: { columns: 6 } };
+  return (list ?? [])
+    .map(item)
+    .filter((x) => hass.states[x.entity])
+    .flatMap((x): Card[] => {
+      const d = domain(x.entity);
+      if (d === "light") return [{ type: "custom:glowline-light-card", entity: x.entity, name: x.name ?? shortName(hass, x.entity), ...(x.icon ? { icon: x.icon } : {}), ...half }];
+      if (d === "scene" || d === "script") return sceneCards(hass, config, [x]).map((c) => ({ ...c, ...half }));
+      return [{ ...tile(hass, x.entity), ...(x.name ? { name: x.name } : {}), ...(x.icon ? { icon: x.icon } : {}) }];
+    });
+}
+
+/** Add extra_entities, extra_cards and custom_sections to Home. */
+function addYourOwn(hass: HomeAssistant, config: GlowlineStrategyConfig, sections: Section[]): Section[] {
+  const out = sections.map((s) => ({ ...s, cards: [...s.cards] }));
+  for (const id of HOME_SECTIONS) {
+    const extra = [...ownEntityCards(hass, config, config.extra_entities?.[id]), ...(config.extra_cards?.[id] ?? [])];
+    if (!extra.length) continue;
+    const sec = out.find((s) => s.id === id);
+    if (sec) sec.cards.push(...extra);
+    else {
+      const look = SECTION_LOOK[id];
+      const head = id === "hero" ? [] : [heading(HOME_SECTION_LABELS[id], look.icon)];
+      out.push({ id, type: "grid", column_span: look.span, cards: [...head, ...extra] });
+    }
+  }
+  (config.custom_sections ?? []).forEach((c, i) => {
+    const cards = [...(c.title ? [heading(c.title, c.icon)] : []), ...ownEntityCards(hass, config, c.entities), ...(c.cards ?? [])];
+    if (cards.length > (c.title ? 1 : 0))
+      out.push({ id: c.id ?? `custom_${i + 1}`, type: "grid", column_span: Math.min(4, Math.max(1, c.column_span ?? 1)), cards });
+  });
+  return out;
+}
+
 /** The key card_order knows a card by. */
 function cardKey(c: Card): string | undefined {
   if (c.type === "custom:glowline-hero-card") return "greeting";
@@ -692,11 +753,13 @@ function orderCards(sections: Section[], config: GlowlineStrategyConfig): Sectio
 
 /** Put section_order's sections first, drop hidden_sections, and remove the ids. */
 export function orderSections(sections: Section[], config: GlowlineStrategyConfig): Section[] {
-  const hidden = new Set(config.hidden_sections ?? []);
-  const order = (config.section_order ?? []).filter((id) => HOME_SECTIONS.includes(id));
+  const hidden = new Set<string>(config.hidden_sections ?? []);
+  const order: string[] = config.section_order ?? [];
+  const builtIn = (id?: string) => (HOME_SECTIONS as readonly string[]).indexOf(id ?? "");
   const rank = (s: Section) => {
     const i = s.id ? order.indexOf(s.id) : -1;
-    return i >= 0 ? i : order.length + (s.id ? HOME_SECTIONS.indexOf(s.id) : HOME_SECTIONS.length);
+    const b = builtIn(s.id);
+    return i >= 0 ? i : order.length + (b >= 0 ? b : HOME_SECTIONS.length);
   };
   return sections
     .filter((s) => !s.id || !hidden.has(s.id))

@@ -303,3 +303,42 @@ describe("order inside Home sections", () => {
     expect(moved.length).toBe(base.length);
   });
 });
+
+describe("your own cards and entities on Home", () => {
+  const home = (config: any) => buildHomeView(fakeHass(), { ...cfg, ...config });
+  const section = (v: any, heading: string) => v.sections.find((s: any) => s.cards[0].heading === heading);
+
+  it("adds entities and cards after a section's own cards", () => {
+    const base = section(home({}), "Security").cards.length;
+    const v = home({
+      extra_entities: { security: ["light.den_lamp", { entity: "lock.side_door", name: "Side" }, "sensor.nope"] },
+      extra_cards: { security: [{ type: "markdown", content: "Hi" }] },
+    });
+    const cards = section(v, "Security").cards;
+    expect(cards.length).toBe(base + 3);
+    expect(cards.slice(-3).map((c: any) => c.type)).toEqual(["custom:glowline-light-card", "tile", "markdown"]);
+    expect(cards[cards.length - 2].name).toBe("Side");
+  });
+
+  it("lets card_order move your own entities first", () => {
+    const cards = section(home({ extra_entities: { security: ["light.den_lamp"] }, card_order: { security: ["light.den_lamp"] } }), "Security").cards;
+    expect(cards[1].entity).toBe("light.den_lamp");
+  });
+
+  it("creates a section that had nothing of its own", () => {
+    const v = home({ hidden_entities: [], extra_cards: { media: [{ type: "markdown", content: "Radio" }] } });
+    expect(section(v, "Now playing").cards.some((c: any) => c.type === "markdown")).toBe(true);
+  });
+
+  it("adds sections of your own and orders them by id", () => {
+    const v = home({
+      custom_sections: [{ title: "Garden", icon: "mdi:flower", entities: ["light.den_lamp"] }, { title: "Empty" }],
+      section_order: ["custom_1"],
+    });
+    expect(v.sections[0].cards[0].heading).toBe("Garden");
+    expect(v.sections.some((s: any) => s.cards[0].heading === "Empty")).toBe(false);
+    expect(v.sections.every((s: any) => !("id" in s))).toBe(true);
+    const hidden = home({ custom_sections: [{ id: "garden", title: "Garden", entities: ["light.den_lamp"] }], hidden_sections: ["garden"] });
+    expect(hidden.sections.some((s: any) => s.cards[0].heading === "Garden")).toBe(false);
+  });
+});

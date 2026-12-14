@@ -35,3 +35,15 @@ describe("form editor entity lists", () => {
     expect(out.favorites).toEqual(["light.den_lamp"]);
   });
 });
+
+describe("object lists in nested groups", () => {
+  const schema: any[] = [{ name: "extra_entities", type: "expandable", flatten: false, schema: [{ name: "security", selector: { entity: { multiple: true } } }] }];
+  it("shows ids and keeps the objects", () => {
+    const config = { extra_entities: { security: [{ entity: "lock.a", name: "A" }, "lock.b"] } };
+    const data = toFormData(config, schema);
+    expect(data.extra_entities.security).toEqual(["lock.a", "lock.b"]);
+    expect(config.extra_entities.security[0]).toEqual({ entity: "lock.a", name: "A" });
+    const back = fromFormData({ extra_entities: { security: ["lock.a"] } }, config, schema);
+    expect(back.extra_entities.security).toEqual([{ entity: "lock.a", name: "A" }]);
+  });
+});
