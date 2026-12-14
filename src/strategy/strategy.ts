@@ -43,13 +43,13 @@ export class GlowlineDashboardStrategy extends HTMLElement {
             helper: "Drag to reorder. Sections you leave out follow in the default order.",
             selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
           },
-          { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "list", options: SECTION_OPTIONS } } },
+          { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "dropdown", options: SECTION_OPTIONS } } },
           {
             name: "chip_order",
             label: "Status chips to show first, in order",
             selector: { select: { multiple: true, reorder: true, mode: "list", options: CHIP_OPTIONS } },
           },
-          { name: "hidden_chips", label: "Hide these status chips", selector: { select: { multiple: true, mode: "list", options: CHIP_OPTIONS } } },
+          { name: "hidden_chips", label: "Hide these status chips", selector: { select: { multiple: true, mode: "dropdown", options: CHIP_OPTIONS } } },
           {
             name: "card_order",
             type: "expandable",
