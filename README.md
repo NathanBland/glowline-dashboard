@@ -224,27 +224,60 @@ anything playing, then TVs, speaker groups and speakers. Browser sessions,
 phones and players named like ids are skipped, and a speaker group stands in
 for its members. Assigning your players to areas makes the pick better.
 
-Home's sections default to: greeting and status (`hero`), rooms and
-favorites (`rooms`), `game_day`, `climate`, `security`, Now playing (`media`)
-and Around the house (`around`). On a phone they stack in that order. On a
-wide screen the narrow ones (Climate, Security, Now playing, Around the
-house) fill in beside Rooms, so `section_order` sets which come first rather
-than an exact grid.
-
-Inside a section, `card_order` lists the cards to show first, by entity id,
-for `hero`, `climate`, `security`, `media` and `around`; the rest keep their
-order. Rooms follow `areas` and favorites follow `favorites`. `chip_order` and
-`hidden_chips` do the same for the status chips. All of these are in the
-dashboard's visual editor under **Order inside Home sections**.
-
 A light that is on in white, or reports no color, glows in `active_color`.
 The default is bright white on a dark theme and bright yellow on a light
 theme, where white would vanish against the pale cards. Colored lights keep
 their own color. The "lights on" chip and greeting dot use it too, and the
 light, room, greeting and chips cards each take `active_color`.
 
-To change a view by hand, use **⋮ → Take control**. That copies the generated
-cards into a normal dashboard you can edit, and stops the automatic updates.
+## Customize the layout
+
+You can reorder and hide parts of Home without taking control, so the
+dashboard keeps building itself as your devices change.
+
+1. Open the dashboard and select the **pencil** (or **⋮ → Edit dashboard**).
+   A pop-up opens: these are Glowline's settings.
+2. Open **Home layout: section, chip and card order**:
+   - **Home sections to show first:** add sections and drag them into order,
+     for example Security, then Greeting and status, to put Security on top.
+     Sections you don't add follow in the default order.
+   - **Hide these Home sections** and **Hide these status chips:** leave
+     those out.
+   - **Status chips to show first:** for example Lights on, then Locks.
+3. Open **Cards to show first in each section** to reorder cards inside a
+   section: in **Greeting section**, add Status chips to put the chips above
+   the greeting. For Climate, Security, Now playing and Around the house, pick
+   the devices to show first.
+4. Select **Save**. Rooms, Favorites and Look are below, in their own groups.
+
+![Glowline's settings: Home layout](docs/screenshots/settings-layout.png)
+
+![Glowline's settings: cards to show first in each section](docs/screenshots/settings-cards.png)
+
+The same settings in YAML (**⋮ → Edit dashboard → ⋮ → Raw configuration
+editor**):
+
+```yaml
+strategy:
+  type: custom:glowline
+  section_order: [security, hero]  # hero, rooms, game_day, climate, security, media, around
+  hidden_sections: [game_day]
+  chip_order: [lights, lock]       # people, lock, garage, lights, climate, media, vacuum, printer, latency
+  hidden_chips: [people]
+  card_order:
+    hero: [chips]                  # status chips above the greeting
+    security: [lock.den_door]      # entity ids first; the rest keep their order
+    climate: [graph]               # "graph" is the section's graph
+```
+
+On a phone, sections stack in exactly that order. On a wide screen the narrow
+sections (Climate, Security, Now playing, Around the house) fill in beside
+Rooms, so `section_order` decides which come first rather than an exact grid.
+Rooms follow **Areas, in order** (`areas`) and favorites follow their list.
+
+To change a view by hand instead, use **⋮ → Take control** in the same
+pop-up. That copies the generated cards into a normal dashboard you can edit,
+and stops the automatic updates.
 
 ## Troubleshooting
 
