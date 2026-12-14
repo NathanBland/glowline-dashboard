@@ -269,3 +269,37 @@ describe("home section order and active color", () => {
     expect(flat(all(buildHomeView(fakeHass(), cfg))).some((c) => "active_color" in c)).toBe(false);
   });
 });
+
+describe("order inside Home sections", () => {
+  const home = (config: any) => buildHomeView(fakeHass(), { ...cfg, ...config });
+  const section = (v: any, heading: string) => v.sections.find((s: any) => s.cards[0].heading === heading);
+  const hero = (v: any) => v.sections.find((s: any) => s.cards[0].type === "custom:glowline-hero-card" || s.cards[0].type === "custom:glowline-chips-card");
+
+  it("orders and hides chips", () => {
+    const chips = hero(home({ chip_order: ["lights", "lock"], hidden_chips: ["people"] })).cards.find((c: any) => c.chips).chips;
+    expect(chips.slice(0, 2).map((c: any) => c.type)).toEqual(["lights", "lock"]);
+    expect(chips.map((c: any) => c.type)).not.toContain("people");
+    expect(chips.map((c: any) => c.type)).toContain("garage");
+  });
+
+  it("drops the chips card when every chip is hidden", () => {
+    const all = ["people", "lock", "garage", "lights", "climate", "media", "vacuum", "printer", "latency"];
+    expect(hero(home({ hidden_chips: all })).cards.map((c: any) => c.type)).toEqual(["custom:glowline-hero-card"]);
+  });
+
+  it("puts chips above the greeting", () => {
+    expect(hero(home({ card_order: { hero: ["chips"] } })).cards.map((c: any) => c.type)).toEqual([
+      "custom:glowline-chips-card",
+      "custom:glowline-hero-card",
+    ]);
+  });
+
+  it("orders cards in a section by entity, keeping the heading first", () => {
+    const base = section(home({}), "Security").cards;
+    const last = base[base.length - 1].entity;
+    const moved = section(home({ card_order: { security: [last] } }), "Security").cards;
+    expect(moved[0].type).toBe("heading");
+    expect(moved[1].entity).toBe(last);
+    expect(moved.length).toBe(base.length);
+  });
+});

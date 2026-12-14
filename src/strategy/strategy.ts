@@ -1,8 +1,14 @@
 import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import type { HomeAssistant } from "../shared/ha";
-import { buildDashboardStubs, buildView, HOME_SECTION_LABELS, HOME_SECTIONS, type GlowlineStrategyConfig, type GlowlineViewStrategyConfig } from "./build";
+import { buildDashboardStubs, buildView, HOME_CHIP_LABELS, HOME_CHIPS, HOME_SECTION_LABELS, HOME_SECTIONS, type GlowlineStrategyConfig, type GlowlineViewStrategyConfig } from "./build";
 
 const SECTION_OPTIONS = HOME_SECTIONS.map((value) => ({ value, label: HOME_SECTION_LABELS[value] }));
+const CHIP_OPTIONS = HOME_CHIPS.map((value) => ({ value, label: HOME_CHIP_LABELS[value] }));
+const firstIn = (name: string, label: string) => ({
+  name,
+  label,
+  selector: { entity: { multiple: true, reorder: true } },
+});
 
 /**
  * Dashboard strategy: `strategy: { type: custom:glowline }`.
@@ -40,6 +46,46 @@ export class GlowlineDashboardStrategy extends HTMLElement {
         selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
       },
       { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "list", options: SECTION_OPTIONS } } },
+      {
+        type: "expandable",
+        name: "",
+        title: "Order inside Home sections",
+        schema: [
+          {
+            name: "chip_order",
+            label: "Status chips to show first, in order",
+            selector: { select: { multiple: true, reorder: true, mode: "list", options: CHIP_OPTIONS } },
+          },
+          { name: "hidden_chips", label: "Hide these status chips", selector: { select: { multiple: true, mode: "list", options: CHIP_OPTIONS } } },
+          {
+            name: "card_order",
+            type: "expandable",
+            title: "Cards to show first in each section",
+            flatten: false,
+            schema: [
+              {
+                name: "hero",
+                label: "Greeting section",
+                selector: {
+                  select: {
+                    multiple: true,
+                    reorder: true,
+                    mode: "list",
+                    options: [
+                      { value: "chips", label: "Status chips" },
+                      { value: "greeting", label: "Greeting" },
+                    ],
+                  },
+                },
+              },
+              firstIn("climate", "Climate"),
+              firstIn("security", "Security"),
+              firstIn("media", "Now playing"),
+              firstIn("around", "Around the house"),
+            ],
+          },
+        ],
+      },
       ACTIVE_COLOR_FIELD,
       { name: "weather_entity", label: "Weather", selector: { entity: { domain: "weather" } } },
       { name: "latency_entities", label: "Network latency sensors", selector: { entity: { multiple: true, domain: "sensor" } } },

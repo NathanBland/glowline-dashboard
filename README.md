@@ -187,6 +187,12 @@ strategy:
   game_day: true
   section_order: [hero, security]      # Home sections to show first; the rest keep the default order
   hidden_sections: [around]            # hero, rooms, game_day, climate, security, media, around
+  chip_order: [lights, lock]           # status chips first; the rest keep the default order
+  hidden_chips: [people]               # people, lock, garage, lights, climate, media, vacuum, printer, latency
+  card_order:                          # cards first inside a section, by entity id
+    hero: [chips]                      # chips above the greeting ("greeting", "chips")
+    security: [lock.den_door]
+    climate: [graph]                   # "graph" is the section's graph
   active_color: white                  # glow for lights on in white: white, yellow, warm, #rrggbb or r,g,b
   weather_entity: weather.forecast_home
   latency_entities:
@@ -224,6 +230,12 @@ and Around the house (`around`). On a phone they stack in that order. On a
 wide screen the narrow ones (Climate, Security, Now playing, Around the
 house) fill in beside Rooms, so `section_order` sets which come first rather
 than an exact grid.
+
+Inside a section, `card_order` lists the cards to show first, by entity id,
+for `hero`, `climate`, `security`, `media` and `around`; the rest keep their
+order. Rooms follow `areas` and favorites follow `favorites`. `chip_order` and
+`hidden_chips` do the same for the status chips. All of these are in the
+dashboard's visual editor under **Order inside Home sections**.
 
 A light that is on in white, or reports no color, glows in `active_color`.
 The default is bright white on a dark theme and bright yellow on a light

@@ -90,6 +90,15 @@ export interface GlowlineStrategyConfig {
   section_order?: HomeSection[];
   /** Home's sections to leave out. */
   hidden_sections?: HomeSection[];
+  /** Status chips to show first, in this order; the rest follow in the default order. */
+  chip_order?: HomeChip[];
+  /** Status chips to leave out. */
+  hidden_chips?: HomeChip[];
+  /**
+   * Cards to show first inside a Home section, by entity id. "graph" is the
+   * section's graph; in hero, "greeting" and "chips". The rest keep their order.
+   */
+  card_order?: Partial<Record<OrderableSection, string[]>>;
   /** Glow for lights on in white or with no color. Default: white (dark theme), yellow (light theme). */
   active_color?: ColorSetting;
 }
@@ -97,6 +106,33 @@ export interface GlowlineStrategyConfig {
 /** Home's sections, in the default order. */
 export const HOME_SECTIONS = ["hero", "rooms", "game_day", "climate", "security", "media", "around"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+export const HOME_CHIPS = ["people", "lock", "garage", "lights", "climate", "media", "vacuum", "printer", "latency"] as const;
+export type HomeChip = (typeof HOME_CHIPS)[number];
+export const HOME_CHIP_LABELS: Record<HomeChip, string> = {
+  people: "People home",
+  lock: "Locks",
+  garage: "Garage",
+  lights: "Lights on",
+  climate: "Climate",
+  media: "Now playing",
+  vacuum: "Vacuum",
+  printer: "3D printer",
+  latency: "Network",
+};
+/** Sections whose cards card_order can reorder; rooms and favorites have their own lists. */
+export const ORDERABLE_SECTIONS = ["hero", "climate", "security", "media", "around"] as const;
+export type OrderableSection = (typeof ORDERABLE_SECTIONS)[number];
+
+/** Put the listed keys first, in the given order; the rest keep their order. */
+export function orderBy<T>(items: T[], order: readonly string[] | undefined, key: (x: T) => string | undefined): T[] {
+  if (!order?.length) return items;
+  const rank = (x: T) => {
+    const i = order.indexOf(key(x) ?? "");
+    return i >= 0 ? i : order.length;
+  };
+  return items.map((x, i) => ({ x, r: rank(x), i })).sort((a, z) => a.r - z.r || a.i - z.i).map(({ x }) => x);
+}
+
 export const HOME_SECTION_LABELS: Record<HomeSection, string> = {
   hero: "Greeting and status",
   rooms: "Rooms and favorites",
@@ -378,18 +414,19 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
 
   // 1. Hero and status chips.
   const chips: Card = { type: "custom:glowline-chips-card", hidden_entities: hidden.length ? hidden : undefined, ...FULL };
-  if (config.latency_entities?.length || config.media_players?.length) {
-    chips.chips = [
-      ...["people", "lock", "garage", "lights", "climate", "media", "vacuum", "printer"].map((type) =>
-        type === "media" && config.media_players?.length
-          ? { type, entities: config.media_players }
-          : type === "lock" && config.locks?.length
-            ? { type, entities: config.locks, ...(config.locks.length === 1 && config.names?.[config.locks[0]] ? { label: config.names[config.locks[0]] } : {}) }
+  if (config.latency_entities?.length || config.media_players?.length || config.chip_order?.length || config.hidden_chips?.length) {
+    const firstLatency = (config.latency_entities ?? []).slice(0, 1).map(item)[0];
+    const list = HOME_CHIPS.filter((type) => !config.hidden_chips?.includes(type)).map((type) =>
+      type === "media" && config.media_players?.length
+        ? { type, entities: config.media_players }
+        : type === "lock" && config.locks?.length
+          ? { type, entities: config.locks, ...(config.locks.length === 1 && config.names?.[config.locks[0]] ? { label: config.names[config.locks[0]] } : {}) }
+          : // One network chip, from the first latency sensor; the rest go on the network graph.
+            type === "latency" && firstLatency
+            ? { type, entity: firstLatency.entity }
             : { type },
-      ),
-      // One network chip, from the first latency sensor; the rest go on the network graph.
-      ...(config.latency_entities ?? []).slice(0, 1).map(item).map(({ entity }) => ({ type: "latency", entity })),
-    ];
+    );
+    chips.chips = orderBy(list, config.chip_order, (c) => c.type);
   }
   sections.push({
     id: "hero",
@@ -397,7 +434,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     column_span: 4,
     cards: [
       { type: "custom:glowline-hero-card", weather_entity: config.weather_entity, media_players: config.media_players, hidden_entities: hidden.length ? hidden : undefined, ...FULL },
-      chips,
+      ...(config.hidden_chips && HOME_CHIPS.every((t) => config.hidden_chips!.includes(t)) ? [] : [chips]),
     ],
   });
 
@@ -509,7 +546,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     max_columns: 4,
     dense_section_placement: true,
     top_margin: false,
-    sections: withActiveColor(orderSections(sections, config), config.active_color),
+    sections: withActiveColor(orderSections(orderCards(sections, config), config), config.active_color),
   };
 }
 
@@ -632,6 +669,25 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     top_margin: false,
     sections: withActiveColor(sections, config.active_color),
   };
+}
+
+/** The key card_order knows a card by. */
+function cardKey(c: Card): string | undefined {
+  if (c.type === "custom:glowline-hero-card") return "greeting";
+  if (c.type === "custom:glowline-chips-card") return "chips";
+  if (c.type === "custom:glowline-graph-card") return "graph";
+  return (c.entity ?? c.progress_entity) as string | undefined;
+}
+
+/** Apply card_order inside each section, keeping its heading on top. */
+function orderCards(sections: Section[], config: GlowlineStrategyConfig): Section[] {
+  const orders = config.card_order ?? {};
+  return sections.map((sec) => {
+    const order = sec.id && (ORDERABLE_SECTIONS as readonly string[]).includes(sec.id) ? orders[sec.id as OrderableSection] : undefined;
+    if (!order?.length) return sec;
+    const head = sec.cards[0]?.type === "heading" ? [sec.cards[0]] : [];
+    return { ...sec, cards: [...head, ...orderBy(sec.cards.slice(head.length), order, cardKey)] };
+  });
 }
 
 /** Put section_order's sections first, drop hidden_sections, and remove the ids. */
