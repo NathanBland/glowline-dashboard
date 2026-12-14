@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { areaEntities, entityArea, visibleEntities } from "../src/shared/ha";
 import { alertRule, sceneArea, countedLights, roomLights, naturalCompare, areaIcon, garageDoors, lightsOn, onDeviceOf, primaryClimate, printerDeviceEntities, roomPlayers, roomSummary, roomTemperatures, sceneIcon, shortName, withoutGroupMembers, sceneActive,
   areaAccent, temperatureOf } from "../src/shared/model";
-import { aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM } from "../src/shared/styles";
+import { activeRgb, aliveStyle, averageRgb, brightnessFraction, lightRgb, WARM, WHITE, YELLOW } from "../src/shared/styles";
 import { ent, fakeHass } from "./fake-hass";
 
 describe("registry helpers", () => {
@@ -79,16 +79,25 @@ describe("areaAccent", () => {
 });
 
 describe("neon", () => {
-  it("uses warm white for white or missing colors", () => {
-    expect(lightRgb(ent("light.x", "on"))).toEqual(WARM);
-    expect(lightRgb(ent("light.x", "on", { rgb_color: [250, 250, 250] }))).toEqual(WARM);
-    expect(lightRgb(ent("light.x", "on", { rgb_color: [10, 20, 30] }))).toEqual([10, 20, 30]);
+  it("uses the active color for white or missing colors", () => {
+    expect(lightRgb(ent("light.x", "on"))).toEqual(YELLOW);
+    expect(lightRgb(ent("light.x", "on", { rgb_color: [250, 250, 250] }), WHITE)).toEqual(WHITE);
+    expect(lightRgb(ent("light.x", "on", { rgb_color: [10, 20, 30] }), WHITE)).toEqual([10, 20, 30]);
+  });
+  it("defaults the active color by theme and parses settings", () => {
+    expect(activeRgb(true)).toEqual(WHITE);
+    expect(activeRgb(false)).toEqual(YELLOW);
+    expect(activeRgb(true, "warm")).toEqual(WARM);
+    expect(activeRgb(false, "#ff0080")).toEqual([255, 0, 128]);
+    expect(activeRgb(false, "10, 20, 30")).toEqual([10, 20, 30]);
+    expect(activeRgb(true, [1, 2, 3])).toEqual([1, 2, 3]);
+    expect(activeRgb(true, "nonsense")).toEqual(WHITE);
   });
   it("scales with brightness", () => {
     expect(brightnessFraction(undefined)).toBe(1);
     expect(brightnessFraction(0)).toBe(0);
     expect(brightnessFraction(510)).toBe(1);
-    expect(averageRgb([])).toEqual(WARM);
+    expect(averageRgb([])).toEqual(YELLOW);
     const dim = aliveStyle([255, 0, 0], 0);
     const bright = aliveStyle([255, 0, 0], 1);
     expect(dim).toContain("--gl-rgb:255,0,0");

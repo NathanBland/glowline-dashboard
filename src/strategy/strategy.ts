@@ -1,6 +1,8 @@
-import { formEditor } from "../shared/editor";
+import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import type { HomeAssistant } from "../shared/ha";
-import { buildDashboardStubs, buildView, type GlowlineStrategyConfig, type GlowlineViewStrategyConfig } from "./build";
+import { buildDashboardStubs, buildView, HOME_SECTION_LABELS, HOME_SECTIONS, type GlowlineStrategyConfig, type GlowlineViewStrategyConfig } from "./build";
+
+const SECTION_OPTIONS = HOME_SECTIONS.map((value) => ({ value, label: HOME_SECTION_LABELS[value] }));
 
 /**
  * Dashboard strategy: `strategy: { type: custom:glowline }`.
@@ -31,6 +33,14 @@ export class GlowlineDashboardStrategy extends HTMLElement {
         selector: { entity: { multiple: true, domain: "sensor", integration: "teamtracker" } },
       },
       { name: "game_day", label: "Show the game day section", selector: { boolean: {} } },
+      {
+        name: "section_order",
+        label: "Home sections to show first, in order",
+        helper: "Drag to reorder. Sections you leave out follow in the default order.",
+        selector: { select: { multiple: true, reorder: true, mode: "list", options: SECTION_OPTIONS } },
+      },
+      { name: "hidden_sections", label: "Hide these Home sections", selector: { select: { multiple: true, mode: "list", options: SECTION_OPTIONS } } },
+      ACTIVE_COLOR_FIELD,
       { name: "weather_entity", label: "Weather", selector: { entity: { domain: "weather" } } },
       { name: "latency_entities", label: "Network latency sensors", selector: { entity: { multiple: true, domain: "sensor" } } },
       { name: "hidden_entities", label: "Hide these entities", selector: { entity: { multiple: true } } },

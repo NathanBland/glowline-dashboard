@@ -238,3 +238,34 @@ describe("per-item names and room settings", () => {
     expect(buildView(hass, stubs[1].strategy).icon).toBe("mdi:sofa-outline");
   });
 });
+
+describe("home section order and active color", () => {
+  const title = (s: any) => (s.cards[0].type === "heading" ? s.cards[0].heading : s.cards[0].type);
+  const heads = (config: any) => buildHomeView(fakeHass(), { ...cfg, ...config }).sections.map(title);
+
+  it("keeps the default order, and puts section_order's sections first", () => {
+    const base = heads({});
+    expect(base[0]).toBe("custom:glowline-hero-card");
+    const moved = heads({ section_order: ["hero", "security"] });
+    expect(moved.slice(0, 2)).toEqual(["custom:glowline-hero-card", "Security"]);
+    expect(moved.filter((h) => h !== "Security")).toEqual(base.filter((h) => h !== "Security"));
+  });
+
+  it("hides hidden_sections and leaves no ids on the sections", () => {
+    const v = buildHomeView(fakeHass(), { ...cfg, hidden_sections: ["security"] });
+    expect(v.sections.map(title)).not.toContain("Security");
+    expect(v.sections.every((s: any) => !("id" in s))).toBe(true);
+  });
+
+  it("passes active_color to every light and room card", () => {
+    const all = (v: any) => v.sections.flatMap((s: any) => s.cards);
+    const flat = (cards: any[]): any[] => cards.flatMap((c) => [c, ...(c.cards ? flat(c.cards) : [])]);
+    const home = flat(all(buildHomeView(fakeHass(), { ...cfg, active_color: "white" })));
+    const rooms = home.filter((c) => c.type === "custom:glowline-room-card");
+    expect(rooms.length).toBeGreaterThan(0);
+    expect(rooms.every((c) => c.active_color === "white")).toBe(true);
+    const den = flat(all(buildAreaView(fakeHass(), { ...cfg, active_color: [255, 255, 255] }, "den")));
+    expect(den.filter((c) => c.type === "custom:glowline-light-card").every((c) => c.active_color?.[0] === 255)).toBe(true);
+    expect(flat(all(buildHomeView(fakeHass(), cfg))).some((c) => "active_color" in c)).toBe(false);
+  });
+});

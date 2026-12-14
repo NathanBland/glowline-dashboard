@@ -1,6 +1,7 @@
 // Build the Glowline dashboard from the area registry. Pure functions, unit-tested.
 import { areaEntities, deviceClass, domain, entityArea, numeric, visibleEntities, type HomeAssistant, type LovelaceCardConfig } from "../shared/ha";
 import { areaAccent, sceneArea, doorLocks, garageDoors, naturalCompare, onDeviceOf, primaryClimate, printerDeviceEntities, roomLights, roomPlayers, roomTemperatures, sceneIcon, shortName } from "../shared/model";
+import type { ColorSetting } from "../shared/styles";
 
 /** An entity, or an entity with its own label and icon. */
 export type EntityItem = string | { entity: string; name?: string; icon?: string };
@@ -85,7 +86,26 @@ export interface GlowlineStrategyConfig {
   temperatures?: EntityItem[];
   /** Set false to leave out the game day section. */
   game_day?: boolean;
+  /** Home's sections to show first, in this order; the rest follow in the default order. */
+  section_order?: HomeSection[];
+  /** Home's sections to leave out. */
+  hidden_sections?: HomeSection[];
+  /** Glow for lights on in white or with no color. Default: white (dark theme), yellow (light theme). */
+  active_color?: ColorSetting;
 }
+
+/** Home's sections, in the default order. */
+export const HOME_SECTIONS = ["hero", "rooms", "game_day", "climate", "security", "media", "around"] as const;
+export type HomeSection = (typeof HOME_SECTIONS)[number];
+export const HOME_SECTION_LABELS: Record<HomeSection, string> = {
+  hero: "Greeting and status",
+  rooms: "Rooms and favorites",
+  game_day: "Game day",
+  climate: "Climate",
+  security: "Security",
+  media: "Now playing",
+  around: "Around the house",
+};
 
 type Card = LovelaceCardConfig;
 type Series = Record<string, unknown> & { entity: string };
@@ -93,6 +113,8 @@ interface Section {
   type: "grid";
   column_span?: number;
   cards: Card[];
+  /** Which Home section this is, for section_order; removed before the view is returned. */
+  id?: HomeSection;
 }
 export interface View {
   title: string;
@@ -370,6 +392,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ];
   }
   sections.push({
+    id: "hero",
     type: "grid",
     column_span: 4,
     cards: [
@@ -397,12 +420,13 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   }
   const favs = (config.favorites ?? []).map(item).filter((x) => hass.states[x.entity]);
   if (favs.length) rooms.push(heading("Favorites", "mdi:star-outline"), ...favoriteCards(hass, config, favs));
-  if (rooms.length) sections.push({ type: "grid", column_span: 2, cards: rooms });
+  if (rooms.length) sections.push({ id: "rooms", type: "grid", column_span: 2, cards: rooms });
 
   // 3. Game day.
   const teams = config.game_day === false ? [] : findTeams(hass, config);
   if (teams.length)
     sections.push({
+      id: "game_day",
       type: "grid",
       column_span: 4,
       cards: [
@@ -425,7 +449,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
   if (temps.length && config.weather_entity && hass.states[config.weather_entity])
     temps.push({ entity: config.weather_entity, attribute: "temperature", name: "Outside" });
   const climate = climateCards(hass, all, temps.length ? graphCard("Temperatures · 24 h", temps) : undefined);
-  if (climate.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
+  if (climate.length) sections.push({ id: "climate", type: "grid", column_span: 1, cards: [heading("Climate", "mdi:thermostat"), ...climate] });
 
   // 5. Security.
   const garages = garageDoors(hass, hidden);
@@ -437,12 +461,13 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     ...cams.slice(0, 2).map((entity) => ({ type: "custom:glowline-camera-card", entity, ...FULL })),
     ...[...locks, ...[...garages].sort((a, z) => naturalCompare(shortName(hass, a), shortName(hass, z)))].map((entity) => ({ ...tile(hass, entity), name: shortName(hass, entity), grid_options: { columns: 6 } })),
   ];
-  if (security.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
+  if (security.length) sections.push({ id: "security", type: "grid", column_span: 1, cards: [heading("Security", "mdi:shield-home-outline"), ...security] });
 
   // 6. Now playing.
   const players = config.media_players?.filter((id) => hass.states[id]) ?? roomPlayers(hass, all, "home").slice(0, 3);
   if (players.length)
     sections.push({
+      id: "media",
       type: "grid",
       column_span: 1,
       cards: [heading("Now playing", "mdi:play-circle-outline"), ...players.map((entity) => mediaCard(entity))],
@@ -468,7 +493,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
         ]
       : []),
   ];
-  if (around.length) sections.push({ type: "grid", column_span: 1, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
+  if (around.length) sections.push({ id: "around", type: "grid", column_span: 1, cards: [heading("Around the house", "mdi:home-variant-outline"), ...around] });
 
   // Labels from config.names, for cards the strategy picked itself.
   const names = config.names ?? {};
@@ -484,7 +509,7 @@ export function buildHomeView(hass: HomeAssistant, config: GlowlineStrategyConfi
     max_columns: 4,
     dense_section_placement: true,
     top_margin: false,
-    sections,
+    sections: withActiveColor(orderSections(sections, config), config.active_color),
   };
 }
 
@@ -605,8 +630,41 @@ export function buildAreaView(hass: HomeAssistant, config: GlowlineStrategyConfi
     max_columns: 3,
     dense_section_placement: true,
     top_margin: false,
-    sections,
+    sections: withActiveColor(sections, config.active_color),
   };
+}
+
+/** Put section_order's sections first, drop hidden_sections, and remove the ids. */
+export function orderSections(sections: Section[], config: GlowlineStrategyConfig): Section[] {
+  const hidden = new Set(config.hidden_sections ?? []);
+  const order = (config.section_order ?? []).filter((id) => HOME_SECTIONS.includes(id));
+  const rank = (s: Section) => {
+    const i = s.id ? order.indexOf(s.id) : -1;
+    return i >= 0 ? i : order.length + (s.id ? HOME_SECTIONS.indexOf(s.id) : HOME_SECTIONS.length);
+  };
+  return sections
+    .filter((s) => !s.id || !hidden.has(s.id))
+    .map((s, i) => ({ s, r: rank(s), i }))
+    .sort((a, z) => a.r - z.r || a.i - z.i)
+    .map(({ s }) => {
+      const { id: _id, ...rest } = s;
+      void _id;
+      return rest;
+    });
+}
+
+const GLOWING = ["custom:glowline-light-card", "custom:glowline-room-card"];
+
+/** Give every light and room card the dashboard's active_color, unless it has its own. */
+function withActiveColor(sections: Section[], color: ColorSetting | undefined): Section[] {
+  if (color === undefined || color === "" || (Array.isArray(color) && !color.length)) return sections;
+  const walk = (cards: Card[]): Card[] =>
+    cards.map((c) => ({
+      ...c,
+      ...(GLOWING.includes(c.type) && c.active_color === undefined ? { active_color: color } : {}),
+      ...(Array.isArray(c.cards) ? { cards: walk(c.cards as Card[]) } : {}),
+    }));
+  return sections.map((sec) => ({ ...sec, cards: walk(sec.cards) }));
 }
 
 /** What the dashboard needs to list an area's view (tabs, back arrow), without building it. */

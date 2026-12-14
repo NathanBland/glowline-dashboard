@@ -185,6 +185,9 @@ strategy:
   logo_url: https://example.com/logos/{league}/{abbr}.png  # opponent logos in the last 3 (default: none)
   locks: [lock.den_door]               # Home lock chip; one lock reads "Den door locked" (default: every door lock)
   game_day: true
+  section_order: [hero, security]      # Home sections to show first; the rest keep the default order
+  hidden_sections: [around]            # hero, rooms, game_day, climate, security, media, around
+  active_color: white                  # glow for lights on in white: white, yellow, warm, #rrggbb or r,g,b
   weather_entity: weather.forecast_home
   latency_entities:
     - sensor.internet_ping
@@ -214,6 +217,18 @@ Without `media_players`, Now playing shows the best player in each room:
 anything playing, then TVs, speaker groups and speakers. Browser sessions,
 phones and players named like ids are skipped, and a speaker group stands in
 for its members. Assigning your players to areas makes the pick better.
+
+Home's sections default to: greeting and status (`hero`), rooms and
+favorites (`rooms`), `game_day`, `climate`, `security`, Now playing (`media`)
+and Around the house (`around`). On a phone they stack in that order. On a
+wide screen the narrow ones (Climate, Security, Now playing, Around the
+house) fill in beside Rooms, so `section_order` sets which come first rather
+than an exact grid.
+
+A light that is on in white, or reports no color, glows in `active_color`.
+The default is bright white on a dark theme and bright yellow on a light
+theme, where white would vanish against the pale cards. Colored lights keep
+their own color. The light and room cards take `active_color` too.
 
 To change a view by hand, use **⋮ → Take control**. That copies the generated
 cards into a normal dashboard you can edit, and stops the automatic updates.
@@ -249,6 +264,7 @@ area: den
 navigation_path: den        # tap opens this view
 variant: tile               # or banner
 confirm_hold: true          # hold turns the room's lights off, after a confirm
+active_color: white         # glow for lights on in white (default: white dark, yellow light)
 ```
 
 ```yaml

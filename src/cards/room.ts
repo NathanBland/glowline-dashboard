@@ -1,7 +1,7 @@
 import { html, css, nothing } from "lit";
 import { tokens } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
-import { formEditor } from "../shared/editor";
+import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import { navigate, numeric, registerCard, type LovelaceCardConfig } from "../shared/ha";
 import { areaAccent, areaIcon, roomSummary, temperatureOf, type RoomOverrides } from "../shared/model";
 
@@ -63,6 +63,7 @@ export class GlowlineRoomCard extends GlowlineCard<RoomConfig> {
           { name: "alerts", label: "Alerts (doors, leaks)", selector: { entity: { multiple: true, domain: "binary_sensor" } } },
         ],
       },
+      ACTIVE_COLOR_FIELD,
       { name: "confirm_hold", label: "Ask before hold turns the lights off", selector: { boolean: {} } },
     ]);
   }

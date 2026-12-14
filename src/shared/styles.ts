@@ -117,19 +117,46 @@ export const tokens = css`
 
 export type RGB = [number, number, number];
 
-/** Warm white, used when a light reports no color (and in place of pure white). */
-export const WARM: RGB = [255, 184, 108];
+/** The old warm amber, still available as active_color: warm. */
+export const WARM: RGB = [255, 193, 7];
+export const WHITE: RGB = [255, 255, 255];
+export const YELLOW: RGB = [250, 204, 21];
 
-/** A light's color for the neon. On-tiles are never white. */
-export function lightRgb(s?: HassEntity): RGB {
+/** A color for active_color: a name, "#rrggbb", "r,g,b" or [r, g, b]. */
+export type ColorSetting = string | number[];
+
+const NAMED: Record<string, RGB> = { white: WHITE, yellow: YELLOW, warm: WARM, amber: WARM };
+
+export function parseColor(c?: ColorSetting): RGB | undefined {
+  if (Array.isArray(c)) return c.length === 3 && c.every((n) => Number.isFinite(n)) ? (c.map(Number) as RGB) : undefined;
+  if (typeof c !== "string" || !c.trim()) return undefined;
+  const v = c.trim().toLowerCase();
+  if (NAMED[v]) return NAMED[v];
+  const hex = /^#?([0-9a-f]{6})$/.exec(v);
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as RGB;
+  const parts = v.split(",").map((n) => Number(n.trim()));
+  return parts.length === 3 && parts.every((n) => Number.isFinite(n)) ? (parts as RGB) : undefined;
+}
+
+/**
+ * The glow for a light that is on with no color of its own (or plain white).
+ * Default: bright white on a dark theme, bright yellow on a light one, where
+ * a white glow would vanish against the pale cards.
+ */
+export function activeRgb(darkMode: boolean | undefined, setting?: ColorSetting): RGB {
+  return parseColor(setting) ?? (darkMode ? WHITE : YELLOW);
+}
+
+/** A light's color for the neon; white or no color gets the active color. */
+export function lightRgb(s: HassEntity | undefined, active: RGB = YELLOW): RGB {
   const rgb = s?.attributes.rgb_color as RGB | undefined;
-  if (!rgb || rgb.length !== 3) return WARM;
-  if (Math.min(...rgb) > 225) return WARM;
+  if (!rgb || rgb.length !== 3) return active;
+  if (Math.min(...rgb) > 225) return active;
   return rgb;
 }
 
-export function averageRgb(colors: RGB[]): RGB {
-  if (!colors.length) return WARM;
+export function averageRgb(colors: RGB[], fallback: RGB = YELLOW): RGB {
+  if (!colors.length) return fallback;
   const sum = colors.reduce((a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]], [0, 0, 0]);
   return sum.map((v) => Math.round(v / colors.length)) as RGB;
 }

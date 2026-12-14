@@ -1,14 +1,16 @@
 import { html, css, nothing } from "lit";
 import { state } from "lit/decorators.js";
 import { GlowlineCard } from "../shared/base";
-import { formEditor } from "../shared/editor";
+import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import { domain, friendlyName, moreInfo, registerCard, type LovelaceCardConfig } from "../shared/ha";
-import { aliveStyle, brightnessFraction, lightRgb, tokens, WARM } from "../shared/styles";
+import { activeRgb, aliveStyle, brightnessFraction, lightRgb, tokens, type ColorSetting } from "../shared/styles";
 
 export interface LightConfig extends LovelaceCardConfig {
   entity: string;
   name?: string;
   icon?: string;
+  /** Glow when the light is on in white or has no color. Default: white (dark theme), yellow (light theme). */
+  active_color?: ColorSetting;
 }
 
 // Groups get the group bulb; off lights the crossed-out bulb.
@@ -33,6 +35,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
           { name: "icon", label: "Icon", selector: { icon: {} } },
         ],
       },
+      ACTIVE_COLOR_FIELD,
     ]);
   }
 
@@ -77,9 +80,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
     const f = brightnessFraction(s.attributes.brightness);
     const pct = this._drag ?? (on ? Math.max(1, Math.round(f * 100)) : 0);
     const dimmable = (s.attributes.supported_color_modes ?? []).some((m: string) => m !== "onoff");
-    // Warm white shows as a saturated amber, not a pale tint.
-    const raw = lightRgb(s);
-    const color: [number, number, number] = raw === WARM ? [255, 193, 7] : raw;
+    const color = lightRgb(s, activeRgb(this.hass.themes?.darkMode, this._config.active_color));
     const g = this.gesture(this._toggle, () => moreInfo(this, this._config.entity));
     return html`<ha-card style=${on ? aliveStyle(color, this._drag !== undefined ? pct / 100 : f) : ""} class=${on ? "on" : ""}>
       <div
@@ -125,7 +126,7 @@ export class GlowlineLightCard extends GlowlineCard<LightConfig> {
         justify-content: space-between;
         gap: 10px;
         padding: 12px 14px 14px;
-        --gl-rgb: 255, 184, 108;
+        --gl-rgb: 250, 204, 21;
       }
       .row {
         display: flex;

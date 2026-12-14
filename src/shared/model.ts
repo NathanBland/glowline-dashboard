@@ -9,7 +9,7 @@ import {
   type HassEntity,
   type HomeAssistant,
 } from "./ha";
-import { averageRgb, brightnessFraction, lightRgb, type RGB } from "./styles";
+import { activeRgb, averageRgb, brightnessFraction, lightRgb, type ColorSetting, type RGB } from "./styles";
 
 export interface RoomSummary {
   lights: string[];
@@ -45,6 +45,8 @@ export interface RoomOverrides {
   media?: string[];
   alerts?: (string | AlertRule)[];
   hidden_entities?: string[];
+  /** Glow for lights that are on with no color. Default: white (dark theme), yellow (light theme). */
+  active_color?: ColorSetting;
 }
 
 /** Find the entities a room tile shows: overrides first, otherwise the area registry. */
@@ -83,7 +85,10 @@ export function roomSummary(hass: HomeAssistant, areaId: string | undefined, o: 
   return {
     lights: e.lights,
     on,
-    rgb: averageRgb(on.map((id) => lightRgb(hass.states[id]))),
+    rgb: (() => {
+      const active = activeRgb(hass.themes?.darkMode, o.active_color);
+      return averageRgb(on.map((id) => lightRgb(hass.states[id], active)), active);
+    })(),
     f,
     temperature: e.temperature,
     humidity: e.humidity,

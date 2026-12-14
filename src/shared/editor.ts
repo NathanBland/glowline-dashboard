@@ -100,6 +100,14 @@ export function fromFormData(value: Record<string, any>, previous: Record<string
 
 if (!customElements.get("glowline-form-editor")) customElements.define("glowline-form-editor", GlowlineFormEditor);
 
+/** The active_color field, shared by the light and room cards and the strategy. */
+export const ACTIVE_COLOR_FIELD: FormField = {
+  name: "active_color",
+  label: "Glow for lights on in white",
+  helper: "Default: white on a dark theme, yellow on a light theme. In YAML also white, yellow, warm or #rrggbb.",
+  selector: { color_rgb: {} },
+};
+
 export function formEditor(schema: FormField[]): HTMLElement {
   const el = document.createElement("glowline-form-editor") as GlowlineFormEditor;
   el.schema = schema;
