@@ -228,7 +228,8 @@ than an exact grid.
 A light that is on in white, or reports no color, glows in `active_color`.
 The default is bright white on a dark theme and bright yellow on a light
 theme, where white would vanish against the pale cards. Colored lights keep
-their own color. The light and room cards take `active_color` too.
+their own color. The "lights on" chip and greeting dot use it too, and the
+light, room, greeting and chips cards each take `active_color`.
 
 To change a view by hand, use **⋮ → Take control**. That copies the generated
 cards into a normal dashboard you can edit, and stops the automatic updates.

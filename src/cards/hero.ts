@@ -1,7 +1,7 @@
 import { html, css, nothing } from "lit";
-import { tokens } from "../shared/styles";
+import { activeRgb, tokens, type ColorSetting } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
-import { formEditor } from "../shared/editor";
+import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import { formatTime, moreInfo, registerCard, type LovelaceCardConfig } from "../shared/ha";
 import { doorLocks, garageDoors, greeting, heroHue, lightsOn, roomPlayers, temperatureOf, weatherIcon, byDomain } from "../shared/model";
 
@@ -13,6 +13,8 @@ export interface HeroConfig extends LovelaceCardConfig {
   garage_doors?: string[];
   media_players?: string[];
   hidden_entities?: string[];
+  /** Color of the "lights on" dot. Default: white (dark theme), yellow (light theme). */
+  active_color?: ColorSetting;
 }
 
 export class GlowlineHeroCard extends GlowlineCard<HeroConfig> {
@@ -30,6 +32,7 @@ export class GlowlineHeroCard extends GlowlineCard<HeroConfig> {
       { name: "locks", label: "Door locks", selector: { entity: { multiple: true, domain: "lock" } } },
       { name: "garage_doors", label: "Garage doors", selector: { entity: { multiple: true, domain: "cover" } } },
       { name: "media_players", label: "Media players", selector: { entity: { multiple: true, domain: "media_player" } } },
+      ACTIVE_COLOR_FIELD,
     ]);
   }
 
@@ -101,7 +104,7 @@ export class GlowlineHeroCard extends GlowlineCard<HeroConfig> {
     const playing = media.map((id) => hass.states[id]).find((s) => s?.state === "playing");
 
     const bits = [
-      html`<span class="bit amb"
+      html`<span class="bit amb" style=${lights ? `--d:rgb(${activeRgb(hass.themes?.darkMode, c.active_color).join(",")})` : ""}
         ><span>${lights ? html`<b>${lights}</b> light${lights === 1 ? "" : "s"} on` : "All lights off"}</span></span
       >`,
     ];

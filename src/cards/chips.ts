@@ -1,7 +1,7 @@
 import { html, css, nothing } from "lit";
-import { tokens } from "../shared/styles";
+import { activeRgb, tokens, type ColorSetting } from "../shared/styles";
 import { GlowlineCard } from "../shared/base";
-import { formEditor } from "../shared/editor";
+import { ACTIVE_COLOR_FIELD, formEditor } from "../shared/editor";
 import {
   domain,
   friendlyName,
@@ -44,6 +44,8 @@ export interface ChipConfig {
 export interface ChipsConfig extends LovelaceCardConfig {
   chips?: ChipConfig[];
   hidden_entities?: string[];
+  /** Color of the lights chip when lights are on. Default: white (dark theme), yellow (light theme). */
+  active_color?: ColorSetting;
 }
 
 export interface ChipView {
@@ -130,7 +132,7 @@ export function buildChips(
           key,
           icon: c.icon ?? (on.length ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline"),
           text: c.name ?? `${on.length} lights on`,
-          color: on.length ? "var(--gl-amber)" : undefined,
+          color: on.length ? `rgb(${activeRgb(hass.themes?.darkMode, config.active_color).join(",")})` : undefined,
           tap: on.length ? () => open(on[0]) : undefined,
         });
         break;
@@ -271,6 +273,7 @@ export class GlowlineChipsCard extends GlowlineCard<ChipsConfig> {
         label: "Leave out these entities",
         selector: { entity: { multiple: true } },
       },
+      ACTIVE_COLOR_FIELD,
     ]);
   }
 

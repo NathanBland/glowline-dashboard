@@ -653,9 +653,9 @@ export function orderSections(sections: Section[], config: GlowlineStrategyConfi
     });
 }
 
-const GLOWING = ["custom:glowline-light-card", "custom:glowline-room-card"];
+const GLOWING = ["custom:glowline-light-card", "custom:glowline-room-card", "custom:glowline-hero-card", "custom:glowline-chips-card"];
 
-/** Give every light and room card the dashboard's active_color, unless it has its own. */
+/** Give every light, room, greeting and chips card the dashboard's active_color, unless it has its own. */
 function withActiveColor(sections: Section[], color: ColorSetting | undefined): Section[] {
   if (color === undefined || color === "" || (Array.isArray(color) && !color.length)) return sections;
   const walk = (cards: Card[]): Card[] =>

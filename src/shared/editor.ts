@@ -103,7 +103,7 @@ if (!customElements.get("glowline-form-editor")) customElements.define("glowline
 /** The active_color field, shared by the light and room cards and the strategy. */
 export const ACTIVE_COLOR_FIELD: FormField = {
   name: "active_color",
-  label: "Glow for lights on in white",
+  label: "Color for lights on in white",
   helper: "Default: white on a dark theme, yellow on a light theme. In YAML also white, yellow, warm or #rrggbb.",
   selector: { color_rgb: {} },
 };
